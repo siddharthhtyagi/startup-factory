@@ -45,9 +45,10 @@ describe('stale authorization (#13)', () => {
     expect(findStaleIssues(h1v2, all).map((i) => i.id)).toEqual(['I-1', 'I-2']);
   });
 
-  it('REVISE invalidates too; a newer SUPPORTED version does not', () => {
+  it('any judged newer version invalidates (REVISE, SUPPORTED); a PROPOSED one does not yet', () => {
     expect(findStaleIssues({ ...h1v2, status: 'REVISE' }, all)).toHaveLength(2);
-    expect(onHypothesisSuperseded({ newer: { ...h1v2, status: 'SUPPORTED' }, issues: all, openTaskIds })).toEqual([]);
+    expect(findStaleIssues({ ...h1v2, status: 'SUPPORTED' }, all)).toHaveLength(2);
+    expect(onHypothesisSuperseded({ newer: { ...h1v2, status: 'PROPOSED' }, issues: all, openTaskIds })).toEqual([]);
   });
 
   it('is idempotent: re-running on already-BLOCKED issues adds nothing', () => {

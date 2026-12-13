@@ -16,7 +16,6 @@ import type { Action, CreateTask } from './actions';
 
 export const MAX_ATTEMPTS = 3;
 export const MAX_DEPTH = 3; // agent-proposed task chains deeper than this are refused
-const STALE_STATUSES = new Set(['CONTRADICTED', 'REVISE']);
 
 /** Critic never reviews its own output. */
 export function pickCritic(author: Profile): Profile {
@@ -298,7 +297,8 @@ export function authorizationFreshness(issue: EngineeringIssue, hypotheses: Hypo
   if (issue.type !== 'FEATURE' || !issue.authorizedBy) return { fresh: true };
   const { hypothesisId, version } = issue.authorizedBy;
   const latest = latestById(hypotheses).get(hypothesisId);
-  if (latest && latest.version > version && STALE_STATUSES.has(latest.status)) {
+  // any judged newer version supersedes, whatever its verdict (README: Decisions)
+  if (latest && latest.version > version && latest.status !== 'PROPOSED') {
     return { fresh: false, reason: `authorization stale: ${hypothesisId} v${version} superseded by v${latest.version}` };
   }
   return { fresh: true };
