@@ -1,0 +1,8 @@
+{
+  "id": "I-1",
+  "title": "Filter incidents by reviewed state",
+  "acceptanceCriteria": [
+    "filterIncidents(incidents, { reviewed }) returns only incidents whose reviewed flag matches",
+    "filterIncidents does not change the input array"
+  ]
+}
