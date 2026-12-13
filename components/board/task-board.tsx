@@ -48,6 +48,25 @@ export function TaskBoard({ view }: { view: BoardView }) {
         </div>
       </div>
 
+      {/* #41 product asked → customer answered → product resumed, straight from Board task states */}
+      {view.loops.map((l) => (
+        <button
+          key={l.planId}
+          onClick={() => setOpenId(l.planId)}
+          className="flex w-full flex-wrap items-center gap-2 rounded-xl border border-black/5 bg-white/70 px-3 py-2 text-xs text-zinc-600 hover:border-zinc-300"
+        >
+          <span className={cn('rounded-full px-2 py-0.5 font-medium', TEAM.product.chip)}>Product asked {l.asked}</span>
+          <ArrowRight className="size-3" />
+          <span className={cn('rounded-full px-2 py-0.5 font-medium', TEAM.customer.chip)}>
+            Customer answered {l.answered}/{l.asked}
+          </span>
+          <ArrowRight className="size-3" />
+          <span className={cn('rounded-full px-2 py-0.5 font-medium', l.resumed === 'waiting' ? 'bg-zinc-100 text-zinc-500' : TEAM.product.chip)}>
+            {l.resumed === 'waiting' ? 'Product task waiting for the answers' : l.resumed === 'done' ? 'Product task resumed and done' : 'Product task resumed'}
+          </span>
+        </button>
+      ))}
+
       <LayoutGroup>
         <div className="grid gap-4 md:grid-cols-3">
           {COLUMNS.map((col) => {

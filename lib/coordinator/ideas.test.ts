@@ -31,8 +31,20 @@ describe('idea orchestrator', () => {
 
   it('turns product questions into customer tasks, capped', () => {
     const out = onProductScan({ ideaId: 'i', idea: 'x', revision: 'r', scanTaskId: 'scan-1', questions: ['a', 'b', 'c', 'd', 'e', ' '] });
-    expect(out).toHaveLength(4);
+    expect(out.filter((t) => t.labels.capability === 'customer-question')).toHaveLength(4); // plus the product-plan task that waits (#41)
     expect(out[0]).toMatchObject({ channel: 'customer-development', labels: { capability: 'customer-question' } });
     expect(out[0].text).toContain('RE: scan-1');
+  });
+});
+
+describe('#41 product waits for customer answers', () => {
+  it('questions come with one product-plan task that needs every question', () => {
+    const out = onProductScan({ ideaId: 'idea-9', idea: 'x', questions: ['a?', 'b?'], revision: 'r', scanTaskId: 'msg_scan' });
+    expect(out.map((t) => t.labels.capability)).toEqual(['customer-question', 'customer-question', 'product-plan']);
+    expect(out[2]).toMatchObject({ channel: 'product-development', needs: ['question:idea-9:scan:0', 'question:idea-9:scan:1'] });
+    expect(out[2].text).toMatch(/RE: msg_scan/);
+  });
+  it('no questions, no waiting task', () => {
+    expect(onProductScan({ ideaId: 'i', idea: 'x', questions: [' '], revision: 'r', scanTaskId: 's' })).toEqual([]);
   });
 });

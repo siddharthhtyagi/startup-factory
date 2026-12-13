@@ -21,7 +21,8 @@
     "revise": "tsx --env-file=.env.local scripts/revise-hypothesis.ts",
     "demo-check": "tsx --env-file=.env.local scripts/demo-check.ts",
     "reverify": "tsx --env-file=.env.local scripts/reverify.ts",
-    "lease-demo": "tsx --env-file=.env.local scripts/lease-demo.ts"
+    "lease-demo": "tsx --env-file=.env.local scripts/lease-demo.ts",
+    "question-loop": "tsx --env-file=.env.local scripts/question-loop.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

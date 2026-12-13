@@ -296,6 +296,28 @@ Shape: {"bets": string[], "assumptions": string[]}`);
   },
 };
 
+// #41 waits on the Board (needs) until customer development has answered every question, then plans with the answers
+const productPlanner: Worker = {
+  name: 'engineer-1',
+  channel: 'product-development',
+  capability: 'product-plan',
+  async run({ text, ask, context, step, stage }) {
+    const idea = ideaOf(text);
+    stage(1);
+    if (!context.includes('Customer development:')) throw new Error('resumed without any answer from customer development');
+    stage(2);
+    const reply = await ask(`You are a product engineer. ${GUARD}
+The founder's idea: ${idea}
+Product development asked customer development some questions and waited for the answers. They are below.
+${context}
+Plan the smallest first version worth building, based on what customers said. Say which answers changed the plan.
+Shape: {"plan": string, "changedBy": string[]}`);
+    const p = z.object({ plan: z.string().min(1), changedBy: upTo(z.string(), 4).default([]) }).parse(extractJson(reply));
+    p.changedBy.forEach((c) => step(`Because customers said: ${c}`));
+    return { summary: `Resumed after customer development answered. ${p.plan}${p.changedBy.length ? ` Changed by: ${p.changedBy.join(' / ')}` : ''}`, actions: [] };
+  },
+};
+
 const questionAnswerer: Worker = {
   name: 'researcher-2',
   channel: 'customer-development',
@@ -349,4 +371,4 @@ const strategist: Worker = {
 };
 
 // engineer-1 (#11) and verifier-1 (#12) live in ./build
-export const WORKERS: Worker[] = [...researchWorkers, synthesizer, productScanner, productStrategist, questionAnswerer, researcher, critic, strategist, engineer, productCritic, verifier];
+export const WORKERS: Worker[] = [...researchWorkers, synthesizer, productScanner, productStrategist, productPlanner, questionAnswerer, researcher, critic, strategist, engineer, productCritic, verifier];

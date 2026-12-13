@@ -29,7 +29,9 @@ export type Note = {
   createdAt: string;
 };
 export type Handoff = { id: string; from: Team | 'orchestrator'; to: Team; title: string; createdAt: string };
-export type BoardView = { ref: string | null; idea: string | null; notes: Note[]; handoffs: Handoff[] };
+/** #41 product asked customer development, then its next task waited for the answers */
+export type QuestionLoop = { planId: string; asked: number; answered: number; resumed: 'waiting' | 'resumed' | 'done' };
+export type BoardView = { ref: string | null; idea: string | null; notes: Note[]; handoffs: Handoff[]; loops: QuestionLoop[] };
 
 const TEAM_OF_CHANNEL: Record<string, Team> = {
   'customer-development': 'customer',
@@ -49,6 +51,7 @@ const WORKER: Record<string, string> = {
   'customer-research': 'researcher-1',
   'customer-critique': 'customer-critic-1',
   'product-scan': 'engineer-1',
+  'product-plan': 'engineer-1',
   engineering: 'engineer-1',
   'product-critique': 'product-critic-1',
   verification: 'verifier-1',
@@ -134,12 +137,25 @@ export function doneByIdea(tasks: BoardTask[]): { ref: string; idea: string; not
 
 /** one idea and every task that grew out of it. no ref means a fresh, empty board */
 export function boardView(tasks: BoardTask[], ref: string | null): BoardView {
-  if (!ref) return { ref: null, idea: null, notes: [], handoffs: [] };
+  if (!ref) return { ref: null, idea: null, notes: [], handoffs: [], loops: [] };
   const mine = tasks.filter((t) => refOf(t.text) === ref);
   const notes = mine.map(toNote).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   const first = mine.filter((t) => ideaOf(t.text)).sort((a, b) => a.createdAt.localeCompare(b.createdAt))[0];
   const handoffs = notes
     .filter((n): n is Note & { from: Team | 'orchestrator' } => !!n.from && n.from !== 'orchestrator')
     .map((n) => ({ id: n.id, from: n.from, to: n.team, title: n.title, createdAt: n.createdAt }));
-  return { ref, idea: first ? ideaOf(first.text) : null, notes, handoffs };
+  return { ref, idea: first ? ideaOf(first.text) : null, notes, handoffs, loops: questionLoops(mine) };
+}
+
+const reOf = (text: string) => text.match(/^RE: (\S+)/m)?.[1] ?? null;
+
+/** each product-plan task and the questions it waited for (they share the asking task's RE) */
+export function questionLoops(tasks: BoardTask[]): QuestionLoop[] {
+  return tasks
+    .filter((t) => t.labels.capability === 'product-plan')
+    .map((plan) => {
+      const qs = tasks.filter((t) => t.labels.capability === 'customer-question' && reOf(t.text) === reOf(plan.text));
+      const resumed: QuestionLoop['resumed'] = plan.state === 'completed' ? 'done' : ['claimed', 'failed', 'blocked'].includes(plan.state) ? 'resumed' : 'waiting';
+      return { planId: plan.id, asked: qs.length, answered: qs.filter((q) => q.state === 'completed').length, resumed };
+    });
 }

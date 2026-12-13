@@ -33,9 +33,12 @@ export function readMeta(text: string): SfTaskMeta {
 
 // Board ids are idempotency keys. Scope them by idea, so H-1 of one idea never collides with
 // H-1 of another (or with an earlier run on the same board) (#39)
+export const resolveNeeds = (needs: string[] | undefined, made: Map<string, string>) => needs?.map((n) => made.get(n) ?? n);
+
 export const scopedId = (id: string, ref?: string) => (ref && !id.startsWith(`${ref}:`) ? `${ref}:${id}` : id);
 
 // ref ties every follow-up task to the founder's idea, so the board can group them
+// needs: Board ids, or keys of tasks created earlier in the same apply (mapped by apply)
 export async function createTask(sf: Handle, a: Omit<CreateTask, 'kind'>, ref?: string) {
   const meta = SfTaskMeta.parse(a.meta);
   const tag = ref && !/^REF: /m.test(a.text) ? `\n\nREF: ${ref}` : '';
@@ -49,8 +52,13 @@ export async function createTask(sf: Handle, a: Omit<CreateTask, 'kind'>, ref?: 
 }
 
 export async function apply(sf: Handle, actions: Action[], ref?: string) {
+  // the Board's needs take its own ids, so a task waiting on one made in this batch gets that id (#41)
+  const made = new Map<string, string>();
   for (const a of actions) {
-    if (a.kind === 'createTask') await createTask(sf, a, ref);
+    if (a.kind === 'createTask') {
+      const task = await createTask(sf, { ...a, needs: resolveNeeds(a.needs, made) }, ref);
+      made.set(a.id, task.id);
+    }
     else if (a.kind === 'upsertIssue') saveIssue(a.issue);
     else if (a.kind === 'blockTask') await sf.tasks.block(a.taskId, a.reason);
     else if (a.kind === 'unblockTask') await sf.tasks.unblock(a.taskId);

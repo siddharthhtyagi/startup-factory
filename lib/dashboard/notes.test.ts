@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { boardView, cleanBody, doneByIdea, humanError, toNote, type BoardTask } from './notes';
+import { questionLoops, boardView, cleanBody, doneByIdea, humanError, toNote, type BoardTask } from './notes';
 
 const t = (p: Partial<BoardTask>): BoardTask => ({
   id: Math.random().toString(36), channel: 'customer-development', text: '', labels: {}, state: 'ready',
@@ -71,4 +71,13 @@ it('groups finished tasks by idea for the done page', () => {
     t({ text: 'c\n\nREF: idea-2', state: 'failed' }),
   ]);
   expect(done.map((g) => [g.idea, g.notes.length])).toEqual([['second', 1], ['first', 1]]);
+});
+
+describe('questionLoops (#41)', () => {
+  const q = (state: BoardTask['state']) => t({ text: 'Product development asks: x?\n\nREF: i\nRE: msg_scan', labels: { capability: 'customer-question' }, state });
+  const plan = (state: BoardTask['state']) => t({ id: 'plan', channel: 'product-development', text: 'Plan\n\nREF: i\nRE: msg_scan', labels: { capability: 'product-plan' }, state });
+  it('shows asked, answered and whether product resumed', () => {
+    expect(questionLoops([q('completed'), q('ready'), plan('waiting' as BoardTask['state'])])).toEqual([{ planId: 'plan', asked: 2, answered: 1, resumed: 'waiting' }]);
+    expect(questionLoops([q('completed'), q('completed'), plan('completed')])[0]).toMatchObject({ answered: 2, resumed: 'done' });
+  });
 });
