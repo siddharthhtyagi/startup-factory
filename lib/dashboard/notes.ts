@@ -50,6 +50,7 @@ const WORKER: Record<string, string> = {
   'customer-critique': 'customer-critic-1',
   'product-scan': 'engineer-1',
   engineering: 'engineer-1',
+  'product-critique': 'product-critic-1',
   verification: 'verifier-1',
 };
 
@@ -62,6 +63,7 @@ const TEAM_OF_PROFILE: Record<string, Team> = {
   'product-strategist': 'product',
   'customer-critic-1': 'customer',
   'engineer-1': 'product',
+  'product-critic-1': 'product',
   'verifier-1': 'verification',
 };
 

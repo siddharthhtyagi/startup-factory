@@ -9,7 +9,7 @@ import { getTarget } from '../lib/target';
 import { z } from 'zod';
 import { extractJson, type Ask } from './droid';
 import * as store from './store';
-import { engineer, verifier } from './build';
+import { engineer, productCritic, verifier } from './build';
 
 // context: what the other team already learned about the same idea. this is how the two teams stay in sync
 export type Job = {
@@ -312,4 +312,4 @@ Shape: {"answer": string, "sources": string[]}`,
 };
 
 // engineer-1 (#11) and verifier-1 (#12) live in ./build
-export const WORKERS: Worker[] = [...researchWorkers, synthesizer, productScanner, productStrategist, questionAnswerer, researcher, critic, engineer, verifier];
+export const WORKERS: Worker[] = [...researchWorkers, synthesizer, productScanner, productStrategist, questionAnswerer, researcher, critic, engineer, productCritic, verifier];

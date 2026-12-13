@@ -50,7 +50,7 @@ describe('domain schemas validate sample records', () => {
     expect(SF_TASK_SCHEMA.schema.properties.taskType.enum).toEqual(TaskType.options);
   });
 
-  it('only the four MVP task types are executable', () => {
-    expect(TaskType.options.filter(isExecutable)).toEqual(['GENERATE_HYPOTHESIS', 'CRITIQUE_HYPOTHESIS', 'FEATURE', 'VERIFY']);
+  it('only the MVP task types plus the product critique (#52) are executable', () => {
+    expect(TaskType.options.filter(isExecutable)).toEqual(['GENERATE_HYPOTHESIS', 'CRITIQUE_HYPOTHESIS', 'FEATURE', 'VERIFY', 'CRITIQUE_CANDIDATE']);
   });
 });

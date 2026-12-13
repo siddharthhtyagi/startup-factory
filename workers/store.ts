@@ -2,7 +2,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { EngineeringIssue, Evidence, Hypothesis } from '../lib/domain/schemas';
+import { EngineeringIssue, Evidence, Hypothesis, ProductReview } from '../lib/domain/schemas';
 
 const root = () => process.env.SF_STATE_DIR ?? 'workspace';
 const HYPOTHESES = 'customer-development/hypotheses';
@@ -24,6 +24,14 @@ export const saveHypothesis = (h: Hypothesis) => save(HYPOTHESES, `${h.id}.v${h.
 
 export const issues = () => files(join(root(), ISSUES), '.json').map((f) => EngineeringIssue.parse(load(f)));
 export const saveIssue = (i: EngineeringIssue) => save(ISSUES, `${i.id}.json`, EngineeringIssue.parse(i));
+
+// #52 product critic reviews, one per candidate sha
+const REVIEWS = 'product-development/reviews';
+export const saveReview = (r: ProductReview) => save(REVIEWS, `${r.sha}.json`, ProductReview.parse(r));
+export function reviewFor(sha: string): ProductReview | undefined {
+  const path = join(root(), REVIEWS, `${sha}.json`);
+  return existsSync(path) ? ProductReview.parse(load(path)) : undefined;
+}
 
 // front matter is simple "key: value" lines
 export function parseEvidence(raw: string): Evidence {

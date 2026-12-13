@@ -11,6 +11,7 @@ export const STAGES: Record<string, string[]> = {
   'customer-research': ['Picked up', 'Read the evidence', 'Write the hypothesis and a feature', 'Hand to the critic'],
   'customer-critique': ['Picked up', 'Check the hypothesis against the evidence', 'Give a verdict', 'Open a feature or ask the founder'],
   engineering: ['Picked up', 'Read the code', 'Write the change', 'Commit the candidate'],
+  'product-critique': ['Picked up', 'Read the candidate diff', 'Check each acceptance criterion', 'Approve or send back'],
   verification: ['Picked up', 'Clone the candidate', 'Run the trusted tests', 'Report the result'],
   founder: ['Waiting for the founder', 'Decided'],
 };
