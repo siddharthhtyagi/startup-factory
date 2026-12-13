@@ -1,0 +1,174 @@
+'use client';
+
+import { AnimatePresence, motion } from 'motion/react';
+import { Check, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import type { Note } from '@/lib/dashboard/notes';
+import { progress, type StageStatus } from '@/lib/dashboard/progress';
+import { cn } from '@/lib/utils';
+import { TEAM } from './theme';
+
+type Step = { id: string; text: string; at: string; by: string | null };
+
+const STATE: Record<string, string> = {
+  ready: 'Waiting for an agent',
+  waiting: 'Waiting on another task',
+  claimed: 'An agent is working on it',
+  completed: 'Done',
+  failed: 'Failed',
+  blocked: 'Blocked, needs you',
+  cancelled: 'Cancelled',
+};
+
+export function NoteDrawer({ note, onClose }: { note: Note | null; onClose: () => void }) {
+  const [loaded, setLoaded] = useState<{ id: string; steps: Step[] } | null>(null);
+  const id = note?.id;
+  const live = note?.column === 'doing';
+
+  // poll while the agent is still working, so new steps appear as they happen
+  useEffect(() => {
+    if (!id) return;
+    let stop = false;
+    const load = () =>
+      fetch(`/api/tasks/${encodeURIComponent(id)}`)
+        .then((r) => r.json())
+        .then((d: { steps?: Step[] }) => !stop && setLoaded({ id, steps: d.steps ?? [] }))
+        .catch(() => {});
+    load();
+    const t = live ? setInterval(load, 2500) : undefined;
+    return () => {
+      stop = true;
+      clearInterval(t);
+    };
+  }, [id, live]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  const steps = loaded && loaded.id === id ? loaded.steps : [];
+  const messages = steps.filter((s) => !s.text.startsWith('▸'));
+  const p = progress(note?.capability ?? '', note?.state ?? 'ready', steps);
+
+  return (
+    <AnimatePresence>
+      {note && (
+        <div className="fixed inset-0 z-40 flex items-center justify-center p-4 sm:p-8">
+          <motion.div className="absolute inset-0 bg-zinc-950/30 backdrop-blur-[3px]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} />
+          {/* same layoutId as the note on the board, so the note itself zooms up to fill the screen */}
+          <motion.article
+            layoutId={note.id}
+            role="dialog"
+            aria-label={note.title}
+            className={cn('relative z-10 flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-[4px] shadow-[0_30px_80px_-20px_rgba(0,0,0,0.5)]', TEAM[note.team].paper, TEAM[note.team].ink)}
+            transition={{ type: 'spring', stiffness: 280, damping: 30 }}
+          >
+            <span aria-hidden className="absolute -top-1 left-1/2 z-10 h-7 w-28 -translate-x-1/2 rotate-[-2deg] bg-white/55 shadow-sm" />
+            <motion.div className="overflow-y-auto" initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { delay: 0.18 } }} exit={{ opacity: 0, transition: { duration: 0.08 } }}>
+            <div className="relative px-8 pt-10 pb-5">
+              <button onClick={onClose} className="absolute top-5 right-5 rounded-full p-1.5 hover:bg-black/5" aria-label="Close">
+                <X className="size-4" />
+              </button>
+              <p className="text-[11px] font-semibold tracking-wider uppercase opacity-70">
+                {TEAM[note.team].label}
+                {note.from && <> · from {TEAM[note.from].label}</>}
+              </p>
+              <h2 className="mt-2 pr-8 font-[family-name:var(--font-hand)] text-4xl leading-tight">{note.title}</h2>
+              <p className="mt-3 text-sm opacity-80">
+                {STATE[note.state] ?? note.state}
+                {note.agent && (
+                  <>
+                    {' · '}
+                    <span className="font-[family-name:var(--font-hand)] text-xl">{note.agent}</span>
+                  </>
+                )}
+              </p>
+            </div>
+
+            <div className="mx-4 mb-4 space-y-6 rounded-[3px] bg-white/70 p-6 text-zinc-900">
+              <section>
+                <div className="flex items-baseline justify-between">
+                  <h3 className="text-xs font-semibold tracking-wider text-zinc-500 uppercase">Progress</h3>
+                  <span className="text-xs tabular-nums text-zinc-500">
+                    {p.done} of {p.total} done
+                  </span>
+                </div>
+                <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-zinc-200/80">
+                  <motion.div
+                    className={cn('h-full rounded-full', note.state === 'failed' ? 'bg-rose-500' : p.percent === 100 ? 'bg-emerald-500' : 'bg-zinc-900')}
+                    initial={{ width: 0 }}
+                    animate={{ width: `${Math.max(p.percent, live ? 4 : 0)}%` }}
+                    transition={{ type: 'spring', stiffness: 120, damping: 20 }}
+                  />
+                </div>
+
+                <ol className="mt-5">
+                  {p.stages.map((st, i) => (
+                    <li key={st.label} className="relative flex gap-3 pb-4 last:pb-0">
+                      {i < p.stages.length - 1 && (
+                        <span className={cn('absolute top-5 left-[9px] h-[calc(100%-12px)] w-px', st.status === 'done' ? 'bg-zinc-900' : 'bg-zinc-200')} />
+                      )}
+                      <StageDot status={st.status} />
+                      <div className="min-w-0 flex-1">
+                        <p className={cn('text-sm leading-5', st.status === 'left' ? 'text-zinc-400' : 'text-zinc-900', st.status === 'current' && 'font-medium')}>
+                          {st.label}
+                          {st.status === 'current' && <span className="ml-2 text-xs font-normal text-sky-600">in progress</span>}
+                          {st.status === 'failed' && <span className="ml-2 text-xs font-normal text-rose-600">stopped here</span>}
+                        </p>
+                        {st.details.slice(-4).map((d, j) => (
+                          <motion.p key={j} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mt-1 truncate text-xs text-zinc-500" title={d}>
+                            {d}
+                          </motion.p>
+                        ))}
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+              </section>
+
+              {note.result && (
+                <section>
+                  <h3 className="text-xs font-semibold tracking-wider text-zinc-500 uppercase">Result</h3>
+                  <p className="mt-2 text-sm leading-relaxed whitespace-pre-line text-zinc-800">{note.result}</p>
+                </section>
+              )}
+
+              {messages.map((m) => (
+                <section key={m.id} className="rounded-lg border bg-white p-4">
+                  <p className="text-[11px] text-zinc-400">{m.by ?? 'agent'} wrote</p>
+                  <p className="mt-1 text-sm leading-relaxed whitespace-pre-line text-zinc-700">{m.text.replace(/\*\*/g, '')}</p>
+                </section>
+              ))}
+
+              <section>
+                <h3 className="text-xs font-semibold tracking-wider text-zinc-500 uppercase">The task</h3>
+                <p className="mt-2 text-sm leading-relaxed whitespace-pre-line text-zinc-600">{note.body}</p>
+              </section>
+            </div>
+            </motion.div>
+          </motion.article>
+        </div>
+      )}
+    </AnimatePresence>
+  );
+}
+
+function StageDot({ status }: { status: StageStatus }) {
+  if (status === 'done')
+    return (
+      <span className="relative mt-0.5 flex size-[19px] shrink-0 items-center justify-center rounded-full bg-zinc-900 text-white">
+        <Check className="size-3" strokeWidth={3} />
+      </span>
+    );
+  if (status === 'current')
+    return (
+      <span className="relative mt-0.5 flex size-[19px] shrink-0 items-center justify-center">
+        <span className="absolute inline-flex size-full animate-ping rounded-full bg-sky-400 opacity-40" />
+        <span className="relative size-[19px] rounded-full border-[5px] border-sky-500 bg-white" />
+      </span>
+    );
+  if (status === 'failed') return <span className="relative mt-0.5 size-[19px] shrink-0 rounded-full bg-rose-500" />;
+  return <span className="relative mt-0.5 size-[19px] shrink-0 rounded-full border-2 border-zinc-300 bg-white" />;
+}
