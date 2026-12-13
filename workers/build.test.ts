@@ -25,3 +25,22 @@ describe('engineering prompt', () => {
     expect(p).toContain('Do not commit');
   });
 });
+
+import { issueForEngineering, issueForVerification } from './build';
+
+const meta = (over: object) => ({ domain: 'engineering', taskType: 'FEATURE', capability: 'engineering', knowledgePaths: [], knowledgeRevision: 'abc', attempt: 0, ...over }) as never;
+const issue = (over: object) => ({ id: 'I-1', type: 'FEATURE', title: 't', acceptanceCriteria: ['c'], authorizedBy: { hypothesisId: 'H-1', version: 1 }, status: 'READY', attempt: 0, ...over }) as never;
+
+describe('issue lookup from task data (board task ids are msg_...)', () => {
+  it('engineer: READY issue authorized by the same hypothesis version and attempt', () => {
+    const issues = [issue({ id: 'I-0', authorizedBy: { hypothesisId: 'H-9', version: 1 } }), issue({})];
+    expect(issueForEngineering(meta({ authorizationRef: { hypothesisId: 'H-1', version: 1 } }), issues).id).toBe('I-1');
+  });
+  it('engineer: refuses when the attempt has moved on', () => {
+    expect(() => issueForEngineering(meta({ authorizationRef: { hypothesisId: 'H-1', version: 1 }, attempt: 0 }), [issue({ attempt: 1 })])).toThrow(/no READY issue/);
+  });
+  it('verifier: issue whose candidate is the sha in knowledgeRevision', () => {
+    expect(issueForVerification(meta({ knowledgeRevision: sha }), [issue({ status: 'VERIFYING', candidateSha: sha })]).id).toBe('I-1');
+    expect(() => issueForVerification(meta({ knowledgeRevision: sha }), [issue({})])).toThrow(/no issue with candidate/);
+  });
+});

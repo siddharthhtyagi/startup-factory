@@ -3,7 +3,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { onEngineeringResult, onVerification } from '../lib/coordinator/rules';
-import type { EngineeringIssue } from '../lib/domain/schemas';
+import type { EngineeringIssue, SfTaskMeta } from '../lib/domain/schemas';
 import { runEngineering } from '../lib/engineering/engineer';
 import { verificationSummary, verifyCandidate, writeReport } from '../lib/verification/verify';
 import type { Worker } from './profiles';
@@ -11,11 +11,20 @@ import * as store from './store';
 
 const repoRoot = () => process.cwd();
 
-// task ids carry the issue: engineer:I-1:a0, verify:I-1:<sha>
-export function issueFor(taskId: string): EngineeringIssue {
-  const id = taskId.match(/\bI-\d+\b/)?.[0];
-  const issue = store.issues().find((i) => i.id === id);
-  if (!issue) throw new Error(`no engineering issue for task ${taskId}`);
+// the board's task id is its own (msg_...), so the issue comes from the task data:
+// engineering tasks carry the authorizing hypothesis and attempt, verify tasks carry the candidate sha
+export function issueForEngineering(meta: SfTaskMeta, issues: EngineeringIssue[]): EngineeringIssue {
+  const ref = meta.authorizationRef;
+  const issue = issues.find(
+    (i) => i.status === 'READY' && i.attempt === meta.attempt && i.authorizedBy?.hypothesisId === ref?.hypothesisId && i.authorizedBy?.version === ref?.version,
+  );
+  if (!issue) throw new Error(`no READY issue for ${ref?.hypothesisId} v${ref?.version} attempt ${meta.attempt}`);
+  return issue;
+}
+
+export function issueForVerification(meta: SfTaskMeta, issues: EngineeringIssue[]): EngineeringIssue {
+  const issue = issues.find((i) => i.candidateSha === meta.knowledgeRevision);
+  if (!issue) throw new Error(`no issue with candidate ${meta.knowledgeRevision}`);
   return issue;
 }
 
@@ -44,7 +53,7 @@ export const engineer: Worker = {
   channel: 'product-development',
   capability: 'engineering',
   async run({ taskId, meta }) {
-    const issue = issueFor(taskId);
+    const issue = issueForEngineering(meta, store.issues());
     const r = await runEngineering({ repoRoot: repoRoot(), taskId, prompt: engineeringPrompt(issue) });
     const actions = onEngineeringResult({ issue, sha: r.ok ? r.sha : '', changedPaths: r.changedPaths, knowledgeRevision: meta.knowledgeRevision });
     const summary = r.ok
@@ -59,8 +68,8 @@ export const verifier: Worker = {
   channel: 'verification',
   capability: 'verification',
   async run({ taskId, meta }) {
-    const issue = issueFor(taskId);
-    const sha = issue.candidateSha ?? taskId.split(':').at(-1)!;
+    const issue = issueForVerification(meta, store.issues());
+    const sha = issue.candidateSha!;
     const branch = branchForSha(sha, git('ls-remote', 'origin', 'refs/heads/sf/*'));
     const vitestVersion = JSON.parse(readFileSync('package.json', 'utf8')).devDependencies.vitest.replace(/^[^\d]*/, '');
     const { setupOutput: _setup, ...result } = await verifyCandidate({ repoUrl: git('remote', 'get-url', 'origin'), branch, sha, vitestVersion });
