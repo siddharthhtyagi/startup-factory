@@ -235,7 +235,7 @@ export function onVerification(input: { issue: EngineeringIssue; result: Verific
   const f = authorizationFreshness(issue, input.hypotheses);
   if (!f.fresh) {
     return [
-      { kind: 'upsertIssue', issue: EngineeringIssue.parse({ ...issue, status: 'BLOCKED', blockedReason: f.reason }) },
+      { kind: 'upsertIssue', issue: EngineeringIssue.parse({ ...issue, status: 'BLOCKED', blockedReason: f.reason, blockedFrom: 'AWAITING_APPROVAL' }) },
       { kind: 'decisionRequest', id: `stale:${issue.id}:${r.sha}`, text: `${issue.id} passed tests but ${f.reason}. Re-authorize or reject?`, subject: { issueId: issue.id, hypothesisId: issue.authorizedBy?.hypothesisId } },
     ];
   }

@@ -18,5 +18,7 @@ export type Action =
   | CreateTask
   | { kind: 'upsertIssue'; issue: EngineeringIssue }
   | { kind: 'blockTask'; taskId: string; reason: string }
+  | { kind: 'unblockTask'; taskId: string }
+  | { kind: 'cancelTask'; taskId: string; reason: string }
   | { kind: 'decisionRequest'; id: string; text: string; subject: { issueId?: string; hypothesisId?: string } }
   | { kind: 'reject'; subject: string; reason: string };

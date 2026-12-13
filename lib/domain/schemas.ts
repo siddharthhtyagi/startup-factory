@@ -91,6 +91,8 @@ export const EngineeringIssue = z
     attempt: z.number().int().min(0),
     candidateSha: GitSha.optional(),
     blockedReason: z.string().optional(),
+    /** Status before a BLOCK, restored when the founder re-authorizes. */
+    blockedFrom: IssueStatus.optional(),
   })
   .superRefine((issue, ctx) => {
     if (issue.type === 'FEATURE' && !issue.authorizedBy) {
