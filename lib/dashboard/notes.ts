@@ -40,8 +40,12 @@ const TEAM_OF_CHANNEL: Record<string, Team> = {
 
 // the board records who posted a task, not who did it, so the worker comes from its capability
 const WORKER: Record<string, string> = {
+  'competitor-research': 'competitor-analyst',
+  'social-research': 'social-listener',
+  'risk-research': 'devils-advocate',
   'market-research': 'researcher-1',
-  'customer-question': 'researcher-1',
+  'product-strategy': 'product-strategist',
+  'customer-question': 'researcher-2',
   'customer-research': 'researcher-1',
   'customer-critique': 'customer-critic-1',
   'product-scan': 'engineer-1',
@@ -51,6 +55,11 @@ const WORKER: Record<string, string> = {
 
 const TEAM_OF_PROFILE: Record<string, Team> = {
   'researcher-1': 'customer',
+  'researcher-2': 'customer',
+  'competitor-analyst': 'customer',
+  'social-listener': 'customer',
+  'devils-advocate': 'customer',
+  'product-strategist': 'product',
   'customer-critic-1': 'customer',
   'engineer-1': 'product',
   'verifier-1': 'verification',
@@ -70,9 +79,9 @@ export const titleOf = (text: string) => cleanBody(text).split('\n')[0] ?? '';
 
 function column(t: BoardTask): Column {
   if (t.channel === 'decisions') return t.state === 'completed' || t.state === 'cancelled' ? 'done' : 'you';
-  if (t.state === 'blocked') return 'you';
+  if (t.state === 'blocked' || t.state === 'failed') return 'you'; // stopped work needs a look
   if (t.state === 'claimed') return 'doing';
-  if (['completed', 'failed', 'cancelled'].includes(t.state)) return 'done';
+  if (t.state === 'completed' || t.state === 'cancelled') return 'done';
   return 'todo';
 }
 
@@ -93,6 +102,20 @@ export function toNote(t: BoardTask): Note {
     result: t.state === 'failed' ? `Failed: ${t.reason ?? 'unknown'}` : t.state === 'blocked' ? `Blocked: ${t.blocked ?? ''}` : t.result,
     createdAt: t.createdAt,
   };
+}
+
+/** every finished task, grouped by the idea it belongs to, newest idea first */
+export function doneByIdea(tasks: BoardTask[]): { ref: string; idea: string; notes: Note[] }[] {
+  const groups = new Map<string, BoardTask[]>();
+  for (const t of tasks) {
+    const ref = refOf(t.text);
+    if (!ref || t.state !== 'completed') continue;
+    groups.set(ref, [...(groups.get(ref) ?? []), t]);
+  }
+  const ideaText = (ref: string) => tasks.map((t) => (refOf(t.text) === ref ? ideaOf(t.text) : null)).find(Boolean) ?? ref;
+  return [...groups.entries()]
+    .map(([ref, ts]) => ({ ref, idea: ideaText(ref), notes: ts.map(toNote).sort((a, b) => a.createdAt.localeCompare(b.createdAt)) }))
+    .sort((a, b) => (b.notes.at(-1)?.createdAt ?? '').localeCompare(a.notes.at(-1)?.createdAt ?? ''));
 }
 
 /** one idea and every task that grew out of it. no ref means a fresh, empty board */

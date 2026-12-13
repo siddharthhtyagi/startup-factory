@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { boardView, cleanBody, type BoardTask } from './notes';
+import { boardView, cleanBody, doneByIdea, type BoardTask } from './notes';
 
 const t = (p: Partial<BoardTask>): BoardTask => ({
   id: Math.random().toString(36), channel: 'customer-development', text: '', labels: {}, state: 'ready',
@@ -29,7 +29,7 @@ describe('boardView', () => {
   it('puts notes in the right column with the agent who has them', () => {
     expect(view.notes.map((n) => [n.column, n.agent])).toEqual([
       ['doing', 'researcher-1'],
-      ['done', 'researcher-1'],
+      ['done', 'researcher-2'],
       ['you', null],
     ]);
   });
@@ -41,4 +41,13 @@ describe('boardView', () => {
 
 it('strips bookkeeping from the note body', () => {
   expect(cleanBody('Do it\n\nREF: x\nIDEA: y\n\n```json\n{}\n```')).toBe('Do it');
+});
+
+it('groups finished tasks by idea for the done page', () => {
+  const done = doneByIdea([
+    t({ text: 'a\n\nREF: idea-1\nIDEA: first', state: 'completed', createdAt: '2026-12-13T21:00:00Z' }),
+    t({ text: 'b\n\nREF: idea-2\nIDEA: second', state: 'completed', createdAt: '2026-12-13T22:00:00Z' }),
+    t({ text: 'c\n\nREF: idea-2', state: 'failed' }),
+  ]);
+  expect(done.map((g) => [g.idea, g.notes.length])).toEqual([['second', 1], ['first', 1]]);
 });

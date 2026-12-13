@@ -12,8 +12,7 @@ export const TEAM: Record<Team | 'orchestrator', { label: string; paper: string;
 export const COLUMNS = [
   { id: 'todo', label: 'Up next', hint: 'Posted to the Board, waiting for a free agent' },
   { id: 'doing', label: 'Agent on it', hint: 'Claimed. The agent signed the note' },
-  { id: 'done', label: 'Done', hint: 'Finished, result on the note' },
-  { id: 'you', label: 'Needs you', hint: 'Decisions and blocked work' },
+  { id: 'you', label: 'Needs you', hint: 'Decisions, blocked or stopped work' },
 ] as const;
 
 // a stable small tilt per note so the board looks hand placed

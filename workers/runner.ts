@@ -91,7 +91,7 @@ export async function runOne(b: Board, worker: Worker, ask: Ask): Promise<boolea
     const { summary, actions, replies } = await worker.run({ taskId: claim.task.id, text: claim.task.text, meta, ask, context, step, stage, openTaskIds: () => openTaskIds(sf) });
     await apply(sf, actions, ref);
     stage(stages.length - 1);
-    for (const r of replies ?? []) await sf.reply(r.to, r.text.slice(0, 4000)).catch((e) => console.warn('reply failed', e.message));
+    for (const r of replies ?? []) await sf.reply(r.to || claim.task.id, r.text.slice(0, 4000)).catch((e) => console.warn('reply failed', e.message));
     await claim.complete(summary.slice(0, 1000)); // board limit
     console.log(`${worker.name} completed: ${summary}`);
   } catch (error) {
@@ -122,8 +122,21 @@ async function main() {
   const b = board({ name: process.env.BOARD_NAME || 'startup-factory' });
   await setupSchema(b);
   if (args.includes('--seed')) await seed(b.as('researcher-1'));
-  do await drain(b, workers, askDroid);
-  while (args.includes('--watch'));
+  if (!args.includes('--watch')) return drain(b, workers, askDroid);
+
+  // the pool: every agent runs its own loop at the same time, so both teams work in parallel
+  console.log(`pool of ${workers.length} agents: ${workers.map((w) => w.name).join(', ')}`);
+  await Promise.all(
+    workers.map(async (w) => {
+      for (;;) {
+        const worked = await runOne(b, w, askDroid).catch((e) => {
+          console.error(`${w.name} error: ${e instanceof Error ? e.message : e}`);
+          return false;
+        });
+        if (!worked) await new Promise((r) => setTimeout(r, 2000));
+      }
+    }),
+  );
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) await main();
