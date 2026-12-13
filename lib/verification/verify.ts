@@ -8,6 +8,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Sandbox } from '@vercel/sandbox';
 import { VerificationResult } from '../domain/schemas';
+import type { VerificationReport } from './verdict';
 
 export const TRUSTED_PATHS = ['tests', 'vitest.config.ts'] as const;
 export const VERIFY_COMMAND = 'npx vitest run tests/acceptance && cd demo-product && npm test';
@@ -77,7 +78,7 @@ export async function verifyCandidate(input: VerifyInput): Promise<VerificationR
 }
 
 /** Writes workspace/artifacts/verification/<sha>.json; returns its repo-relative path. */
-export function writeReport(repoRoot: string, r: VerificationResult & { branch?: string }): string {
+export function writeReport(repoRoot: string, r: VerificationResult & { branch?: string; verdict?: VerificationReport }): string {
   const rel = join('workspace', 'artifacts', 'verification', `${r.sha}.json`);
   mkdirSync(join(repoRoot, 'workspace', 'artifacts', 'verification'), { recursive: true });
   writeFileSync(join(repoRoot, rel), JSON.stringify(r, null, 2) + '\n');
@@ -85,6 +86,11 @@ export function writeReport(repoRoot: string, r: VerificationResult & { branch?:
 }
 
 /** Text for the structured reply on the verify task (the worker, #9, posts it). */
-export function verificationSummary(r: VerificationResult): string {
-  return `${r.exitCode === 0 ? 'PASS' : 'FAIL'} ${r.sha.slice(0, 7)}: \`${r.command}\` exited ${r.exitCode} at ${r.timestamp}`;
+export function verificationSummary(r: VerificationResult, verdict?: VerificationReport): string {
+  const line = `${r.exitCode === 0 ? 'PASS' : 'FAIL'} ${r.sha.slice(0, 7)}: \`${r.command}\` exited ${r.exitCode} at ${r.timestamp}`;
+  if (!verdict) return line;
+  const why = verdict.reasons.length ? ` (${verdict.reasons.join('; ')})` : '';
+  const mapped = verdict.criteria.filter((c) => c.mapped).length;
+  return `${verdict.overall}${why}\n${line}\ncriteria mapped to trusted tests: ${mapped}/${verdict.criteria.length} · customer validation: ${verdict.customer_validation}` +
+    (verdict.summary_for_founder ? `\n${verdict.summary_for_founder}` : '');
 }

@@ -74,3 +74,19 @@ describe('reports', () => {
     rmSync(root, { recursive: true, force: true });
   });
 });
+
+describe('verificationSummary with a computed verdict (#51)', () => {
+  it('leads with the code-computed overall and says customer validation is pending', () => {
+    const r = { sha: 'a'.repeat(40), command: 'x', exitCode: 0, output: '', timestamp: '2026-12-13T21:00:00.000Z' };
+    const s = verificationSummary(r, {
+      sha: r.sha, overall: 'INCOMPLETE', customer_validation: 'PENDING', exitCode: 0, summary_for_founder: '',
+      criteria: [{ criterion: 'a', tests: ['t'], mapped: true }, { criterion: 'b', tests: [], mapped: false }],
+      reasons: ['no trusted test mapped to: b'],
+    });
+    expect(s.split('\n')).toEqual([
+      'INCOMPLETE (no trusted test mapped to: b)',
+      'PASS aaaaaaa: `x` exited 0 at 2026-12-13T21:00:00.000Z',
+      'criteria mapped to trusted tests: 1/2 · customer validation: PENDING',
+    ]);
+  });
+});
