@@ -1,0 +1,8 @@
+{
+  "sha": "4f157591d657f903be2c8773fe0b44124e2a4bed",
+  "command": "npx vitest run tests/acceptance && cd demo-product && npm test",
+  "exitCode": 1,
+  "output": "\n RUN  v5.1.2 /vercel/startup-factory\n\n ❯ tests/acceptance/filter.test.ts (3 tests | 1 failed) 9ms\n   ❯ filter incidents by review status (3)\n     ✓ exports filterIncidents(incidents, { reviewed }) 2ms\n     × filtering to unreviewed returns only unreviewed incidents 6ms\n     ✓ does not mutate the input list 1ms\n\n Test Files  1 failed (1)\n      Tests  1 failed | 2 passed (3)\n   Start at  21:35:51\n   Duration  169ms (transform 58%, import 19%, tests 16%, worker 7%)\n\n\n⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯\n\n FAIL  tests/acceptance/filter.test.ts > filter incidents by review status > filtering to unreviewed returns only unreviewed incidents\nAssertionError: expected false to be true // Object.is equality\n\n- Expected\n+ Received\n\n- true\n+ false\n\n ❯ tests/acceptance/filter.test.ts:19:55\n     17|     const result = filterIncidents!(product.sampleIncidents, { reviewe…\n     18|     const expected = product.sampleIncidents.filter((i) => !i.reviewed…\n     19|     expect(result.every((i) => i.reviewed === false)).toBe(true);\n       |                                                       ^\n     20|     expect(result.map((i) => i.id).sort()).toEqual(expected.sort());\n     21|   });\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯\n\n",
+  "timestamp": "2026-12-13T21:35:52.163Z",
+  "branch": "sf/broken-filter-1"
+}

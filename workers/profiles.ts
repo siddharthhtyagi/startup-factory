@@ -5,6 +5,7 @@ import { onHypothesisSuperseded } from '../lib/coordinator/stale';
 import { Critique, Hypothesis, type Channel, type Profile, type SfTaskMeta } from '../lib/domain/schemas';
 import { extractJson, type Ask } from './droid';
 import * as store from './store';
+import { engineer, verifier } from './build';
 
 export type Job = { taskId: string; meta: SfTaskMeta; ask: Ask; openTaskIds: () => Promise<Record<string, string[]>> };
 export type Outcome = { summary: string; actions: Action[] };
@@ -93,5 +94,5 @@ ${evidenceBlock()}`);
   },
 };
 
-// engineer-1 (#11) and verifier-1 (#12) plug in here
-export const WORKERS: Worker[] = [researcher, critic];
+// engineer-1 (#11) and verifier-1 (#12) live in ./build
+export const WORKERS: Worker[] = [researcher, critic, engineer, verifier];
