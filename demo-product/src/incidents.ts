@@ -35,3 +35,8 @@ export function renderIncidents(incidents: Incident[]): string {
     .map((i) => `${i.reviewed ? '[x]' : '[ ]'} ${i.id} ${i.severity.toUpperCase().padEnd(6)} ${i.store} - ${i.summary}`)
     .join('\n');
 }
+
+// Deliberately broken candidate (#12 negative control): ignores the requested flag.
+export function filterIncidents(incidents: Incident[], _opts: { reviewed: boolean }): Incident[] {
+  return incidents.filter((i) => i.reviewed);
+}
