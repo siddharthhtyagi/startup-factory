@@ -1,4 +1,6 @@
 // turns board threads into sticky notes for the founder's task board. pure, so it is easy to test
+import { parseStrategy } from './strategy-view';
+
 export type BoardTask = {
   id: string;
   channel: string;
@@ -29,7 +31,9 @@ export type Note = {
   createdAt: string;
 };
 export type Handoff = { id: string; from: Team | 'orchestrator'; to: Team; title: string; createdAt: string };
-export type BoardView = { ref: string | null; idea: string | null; notes: Note[]; handoffs: Handoff[] };
+/** one profile on the roster, and what it holds on the Board right now (#54) */
+export type Agent = { name: string; team: Team; task: { id: string; title: string; ref: string | null } | null };
+export type BoardView = { ref: string | null; idea: string | null; notes: Note[]; handoffs: Handoff[]; agents: Agent[] };
 
 const TEAM_OF_CHANNEL: Record<string, Team> = {
   'customer-development': 'customer',
@@ -52,6 +56,7 @@ const WORKER: Record<string, string> = {
   engineering: 'engineer-1',
   'product-critique': 'product-critic-1',
   verification: 'verifier-1',
+  strategy: 'strategist-1',
 };
 
 const TEAM_OF_PROFILE: Record<string, Team> = {
@@ -65,6 +70,7 @@ const TEAM_OF_PROFILE: Record<string, Team> = {
   'engineer-1': 'product',
   'product-critic-1': 'product',
   'verifier-1': 'verification',
+  'strategist-1': 'customer',
 };
 
 const REF = /^REF: (\S+)/m;
@@ -99,6 +105,21 @@ function column(t: BoardTask): Column {
   return 'todo';
 }
 
+// a strategy decision reads as its recommendation, not the whole rationale (#42)
+function strategyTitle(text: string) {
+  const s = parseStrategy(text);
+  return s ? `Strategy for ${s.hypothesisId}: ${s.label.toLowerCase()}` : null;
+}
+
+/** noise the founder should not see: cancelled tasks, and failures a later run of the same task already fixed */
+export function visible(tasks: BoardTask[]): BoardTask[] {
+  const live = tasks.filter((t) => t.state !== 'cancelled');
+  const key = (t: BoardTask) => `${t.channel}|${t.labels.capability ?? ''}|${titleOf(t.text)}`;
+  return live.filter(
+    (t) => !['failed', 'blocked'].includes(t.state) || !live.some((u) => u !== t && key(u) === key(t) && u.state === 'completed' && u.createdAt > t.createdAt),
+  );
+}
+
 export function toNote(t: BoardTask): Note {
   const team = TEAM_OF_CHANNEL[t.channel] ?? 'customer';
   const creatorTeam = t.createdBy === 'orchestrator' ? 'orchestrator' : t.createdBy ? TEAM_OF_PROFILE[t.createdBy] : undefined;
@@ -107,7 +128,7 @@ export function toNote(t: BoardTask): Note {
     id: t.id,
     team,
     column: column(t),
-    title: titleOf(t.text),
+    title: strategyTitle(t.text) ?? titleOf(t.text),
     capability: t.channel === 'decisions' ? 'founder' : (t.labels.capability ?? ''),
     body: cleanBody(t.text),
     agent: t.claimedBy ?? (worked ? (WORKER[t.labels.capability ?? ''] ?? null) : null),
@@ -134,12 +155,24 @@ export function doneByIdea(tasks: BoardTask[]): { ref: string; idea: string; not
 
 /** one idea and every task that grew out of it. no ref means a fresh, empty board */
 export function boardView(tasks: BoardTask[], ref: string | null): BoardView {
-  if (!ref) return { ref: null, idea: null, notes: [], handoffs: [] };
-  const mine = tasks.filter((t) => refOf(t.text) === ref);
+  if (!ref) return { ref: null, idea: null, notes: [], handoffs: [], agents: agents(tasks) };
+  const mine = visible(tasks.filter((t) => refOf(t.text) === ref));
   const notes = mine.map(toNote).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   const first = mine.filter((t) => ideaOf(t.text)).sort((a, b) => a.createdAt.localeCompare(b.createdAt))[0];
   const handoffs = notes
     .filter((n): n is Note & { from: Team | 'orchestrator' } => !!n.from && n.from !== 'orchestrator')
     .map((n) => ({ id: n.id, from: n.from, to: n.team, title: n.title, createdAt: n.createdAt }));
-  return { ref, idea: first ? ideaOf(first.text) : null, notes, handoffs };
+  return { ref, idea: first ? ideaOf(first.text) : null, notes, handoffs, agents: agents(tasks) };
+}
+
+
+/** every profile a worker runs as, working first. a profile is working only if it holds a live claim on the Board */
+export function agents(tasks: BoardTask[]): Agent[] {
+  const names = [...new Set([...Object.values(WORKER), ...tasks.map((t) => (t.state === 'claimed' ? t.claimedBy : null)).filter((n): n is string => !!n)])];
+  return names
+    .map((name) => {
+      const t = tasks.find((x) => x.state === 'claimed' && x.claimedBy === name);
+      return { name, team: TEAM_OF_PROFILE[name] ?? 'customer', task: t ? { id: t.id, title: strategyTitle(t.text) ?? titleOf(t.text), ref: refOf(t.text) } : null };
+    })
+    .sort((a, b) => Number(!!b.task) - Number(!!a.task));
 }

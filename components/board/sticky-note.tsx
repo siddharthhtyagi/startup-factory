@@ -3,12 +3,15 @@
 import { motion } from 'motion/react';
 import { ArrowUpRight, Check, PenLine } from 'lucide-react';
 import type { Note } from '@/lib/dashboard/notes';
+import { parseStrategy } from '@/lib/dashboard/strategy-view';
+import { RecommendationBadge } from './strategy-card';
 import { cn } from '@/lib/utils';
 import { TEAM, tilt } from './theme';
 
 export function StickyNote({ note, onOpen }: { note: Note; onOpen: () => void }) {
   const team = TEAM[note.team];
   const r = tilt(note.id);
+  const strategy = parseStrategy(note.body);
   return (
     <motion.button
       layout
@@ -40,6 +43,14 @@ export function StickyNote({ note, onOpen }: { note: Note; onOpen: () => void })
       </div>
 
       <p className="mt-2 line-clamp-4 font-[family-name:var(--font-hand)] text-[21px] leading-[1.15]">{note.title}</p>
+      {strategy && (
+        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+          <RecommendationBadge s={strategy} />
+          <span className="text-[11px] opacity-70">
+            {strategy.forIds.length} for · {strategy.againstIds.length} against
+          </span>
+        </div>
+      )}
 
       {note.result && note.column !== 'doing' && <p className="mt-2 line-clamp-3 text-xs leading-snug opacity-75">{note.result}</p>}
 

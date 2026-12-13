@@ -1,5 +1,7 @@
 'use client';
 
+import { parseStrategy } from '@/lib/dashboard/strategy-view';
+import { StrategyCard } from './strategy-card';
 import { AnimatePresence, motion } from 'motion/react';
 import { Check, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
@@ -25,6 +27,7 @@ export function NoteDrawer({ note, onClose }: { note: Note | null; onClose: () =
   const [loaded, setLoaded] = useState<{ id: string; steps: Step[] } | null>(null);
   const id = note?.id;
   const live = note?.column === 'doing';
+  const strategy = note ? parseStrategy(note.body) : null; // #42 strategist advice gets its own layout
 
   // poll while the agent is still working, so new steps appear as they happen
   useEffect(() => {
@@ -78,7 +81,7 @@ export function NoteDrawer({ note, onClose }: { note: Note | null; onClose: () =
               </p>
               <h2 className="mt-2 pr-8 font-[family-name:var(--font-hand)] text-4xl leading-tight">{note.title}</h2>
               <p className="mt-3 text-sm opacity-80">
-                {STATE[note.state] ?? note.state}
+                {note.team === 'founder' && note.state === 'ready' ? 'Waiting for your decision' : (STATE[note.state] ?? note.state)}
                 {note.agent && (
                   <>
                     {' · '}
@@ -89,6 +92,7 @@ export function NoteDrawer({ note, onClose }: { note: Note | null; onClose: () =
             </div>
 
             <div className="mx-4 mb-4 space-y-6 rounded-[3px] bg-white/70 p-6 text-zinc-900">
+              {strategy && <StrategyCard s={strategy} />}
               {note.column === 'you' && <FounderActions note={note} onDone={onClose} />}
 
               <section>
@@ -145,10 +149,10 @@ export function NoteDrawer({ note, onClose }: { note: Note | null; onClose: () =
                 </section>
               ))}
 
-              <section>
+              {!strategy && <section>
                 <h3 className="text-xs font-semibold tracking-wider text-zinc-500 uppercase">The task</h3>
                 <p className="mt-2 text-sm leading-relaxed whitespace-pre-line text-zinc-600">{note.body}</p>
-              </section>
+              </section>}
             </div>
             </motion.div>
           </motion.article>
