@@ -5,9 +5,12 @@ import { IdeaChat } from '@/components/dashboard/idea-chat';
 import { ideaChatEnabled, passcodeRequired } from '@/lib/idea-gate';
 import { TaskBoard } from '@/components/board/task-board';
 import { readBoard } from '@/lib/dashboard/board-read';
+import { previewTasks } from '@/lib/dashboard/preview';
+import { readEvidence } from '@/lib/dashboard/evidence-read';
+import { EvidenceProvider } from '@/components/board/evidence-context';
 import { boardView, type BoardTask } from '@/lib/dashboard/notes';
 
-type Search = Promise<{ idea?: string }>;
+type Search = Promise<{ idea?: string; preview?: string }>;
 
 export default function Home({ searchParams }: { searchParams: Search }) {
   return (
@@ -56,17 +59,26 @@ async function Page({ searchParams }: { searchParams: Search }) {
   await connection();
   let tasks: BoardTask[] = [];
   let error: string | null = null;
-  try {
-    tasks = await readBoard();
-  } catch (e) {
-    error = e instanceof Error ? e.message : String(e);
-  }
+  const preview = Number((await searchParams).preview ?? 0);
+  if (preview > 0) tasks = previewTasks(preview, ref);
+  else
+    try {
+      tasks = await readBoard();
+    } catch (e) {
+      error = e instanceof Error ? e.message : String(e);
+    }
   const view = boardView(tasks, ref);
+  const evidence = await readEvidence();
   const done = view.notes.filter((n) => n.column === 'done').length;
 
   return (
     <div className="space-y-8 pb-20">
       <Hero compact hasIdea />
+      {preview > 0 && (
+        <p className="mx-auto max-w-2xl rounded-lg border border-sky-200 bg-sky-50 p-3 text-center text-sm text-sky-900">
+          Preview: {preview} made-up notes to show how the board holds up at scale. Nothing here is on the Board.
+        </p>
+      )}
       {error && <p className="mx-auto max-w-2xl rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">Could not read the Board: {error}</p>}
       {view.idea && (
         <div className="relative mx-auto max-w-2xl rotate-[-0.4deg] rounded-[3px] bg-white p-5 text-center shadow-[0_8px_20px_-10px_rgba(0,0,0,0.35)]">
@@ -85,7 +97,9 @@ async function Page({ searchParams }: { searchParams: Search }) {
           </p>
         </div>
       )}
-      <TaskBoard view={view} />
+      <EvidenceProvider evidence={evidence}>
+        <TaskBoard view={view} />
+      </EvidenceProvider>
     </div>
   );
 }

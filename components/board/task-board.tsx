@@ -63,7 +63,7 @@ export function TaskBoard({ view }: { view: BoardView }) {
                 <p className="-mt-3 mb-4 px-1 text-[11px] text-zinc-400">{col.hint}</p>
                 <div className="space-y-5 px-1 pt-2">
                   <AnimatePresence mode="popLayout">
-                    {notes.map((n) =>
+                    {notes.slice(-SHOW).reverse().map((n) =>
                       n.id === openId ? (
                         // keeps the note's spot while it is zoomed in
                         <div key={n.id} className="h-36 rounded-[3px] border-2 border-dashed border-black/10" />
@@ -73,6 +73,7 @@ export function TaskBoard({ view }: { view: BoardView }) {
                     )}
                   </AnimatePresence>
                 </div>
+                {notes.length > SHOW && <Stacks notes={notes.slice(0, -SHOW)} onOpen={setOpenId} />}
               </section>
             );
           })}
@@ -125,6 +126,64 @@ function AgentsNow({ agents, ref_, onOpen }: { agents: BoardView['agents']; ref_
           );
         })}
       </div>
+    </div>
+  );
+}
+
+// past SHOW notes a column keeps its newest notes full size and piles the rest into one stack per team,
+// so 100+ notes still read at a glance. opening a stack lists its notes as one-line slips
+const SHOW = 6;
+
+function Stacks({ notes, onOpen }: { notes: BoardView['notes']; onOpen: (id: string) => void }) {
+  const [open, setOpen] = useState<string | null>(null);
+  const teams = [...new Set(notes.map((n) => n.team))];
+  return (
+    <div className="mt-6 space-y-3 px-1">
+      <p className="text-[11px] text-zinc-400">{notes.length} older notes</p>
+      <div className="flex flex-wrap gap-4">
+        {teams.map((team) => {
+          const pile = notes.filter((n) => n.team === team);
+          return (
+            <button key={team} type="button" onClick={() => setOpen(open === team ? null : team)} className="group relative h-16 w-28 text-left" title={`Show the ${pile.length} older ${TEAM[team].label} notes`}>
+              {[2, 1, 0].map((i) => (
+                <span
+                  key={i}
+                  aria-hidden
+                  className={cn('absolute inset-0 rounded-[3px] shadow-[0_1px_1px_rgba(0,0,0,0.08),0_4px_10px_-6px_rgba(0,0,0,0.35)] transition-transform', TEAM[team].paper)}
+                  style={{ transform: `translate(${i * 3}px, ${i * -3}px) rotate(${(i - 1) * 2}deg)` }}
+                />
+              ))}
+              <span className={cn('relative flex h-full flex-col justify-center px-3 group-hover:-translate-y-0.5', TEAM[team].ink)}>
+                <span className="font-[family-name:var(--font-hand)] text-2xl leading-none">+{pile.length}</span>
+                <span className="text-[10px] font-semibold tracking-wider uppercase opacity-70">{TEAM[team].label}</span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      <AnimatePresence>
+        {open && (
+          <motion.ul
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: 'auto' }}
+            exit={{ opacity: 0, height: 0 }}
+            className="max-h-80 space-y-1 overflow-y-auto rounded-lg bg-white/60 p-1.5"
+          >
+            {notes
+              .filter((n) => n.team === open)
+              .reverse()
+              .map((n) => (
+                <li key={n.id}>
+                  <button type="button" onClick={() => onOpen(n.id)} className={cn('flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-xs hover:brightness-95', TEAM[n.team].paper, TEAM[n.team].ink)}>
+                    <span className="min-w-0 flex-1 truncate font-[family-name:var(--font-hand)] text-[15px]">{n.title}</span>
+                    {n.agent && <span className="shrink-0 opacity-60">{n.agent}</span>}
+                    <span className="shrink-0 opacity-50">{n.state}</span>
+                  </button>
+                </li>
+              ))}
+          </motion.ul>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

@@ -33,7 +33,7 @@ import { parseEvidence } from './evidence';
 describe('parseEvidence', () => {
   it('reads who said it, the quote, and whether it is synthetic', () => {
     const e = parseEvidence('E-B1', '---\nid: E-B1\nsource: store-manager-interview-2\nsegment: retail store managers\nsynthetic: true\n---\nHalf the alerts are wrong.\n');
-    expect(e).toMatchObject({ who: 'store manager interview #2', segment: 'retail store managers', synthetic: true, url: null, quote: 'Half the alerts are wrong.' });
+    expect(e).toMatchObject({ role: 'Store manager', initials: 'SM', who: 'store manager interview #2', segment: 'retail store managers', synthetic: true, url: null, quote: 'Half the alerts are wrong.' });
   });
   it('links a web source', () => {
     expect(parseEvidence('E-1', '---\nsource: https://www.reddit.com/r/retail/x\n---\nq').who).toBe('reddit.com');
