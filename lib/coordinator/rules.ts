@@ -4,7 +4,9 @@ import {
   Critique,
   EngineeringIssue,
   Hypothesis,
+  ProductReview,
   VerificationResult,
+  type AttemptRecord,
   type AuthorizationRef,
   type Profile,
 } from '../domain/schemas';
@@ -100,12 +102,20 @@ export function admit(p: Proposal, ctx: { hypotheses: Hypothesis[]; knowledgeRev
   return { admitted: true, issue, actions: [{ kind: 'upsertIssue', issue }, engineeringTask(issue, ctx.knowledgeRevision)] };
 }
 
+/** What the previous attempt got wrong, for the next engineer (#52). */
+export function revisionNotes(issue: EngineeringIssue): string {
+  const last = issue.history?.at(-1);
+  if (!last) return '';
+  const findings = last.findings.length ? `\n${last.findings.map((f) => `- ${f}`).join('\n')}` : '';
+  return `\n\nRevision (attempt ${issue.attempt + 1}): the last candidate${last.sha ? ` ${last.sha.slice(0, 7)}` : ''} failed ${last.kind}: ${last.reason}${findings}`;
+}
+
 export function engineeringTask(issue: EngineeringIssue, knowledgeRevision: string): CreateTask {
   return {
     kind: 'createTask',
     id: `engineer:${issue.id}:a${issue.attempt}`,
     channel: 'product-development',
-    text: `${issue.type} ${issue.id}: ${issue.title}\n\nAcceptance criteria:\n${issue.acceptanceCriteria.map((c) => `- ${c}`).join('\n')}`,
+    text: `${issue.type} ${issue.id}: ${issue.title}\n\nAcceptance criteria:\n${issue.acceptanceCriteria.map((c) => `- ${c}`).join('\n')}${revisionNotes(issue)}`,
     labels: { capability: 'engineering', step: 'engineer' },
     forProfile: 'engineer-1',
     meta: {
@@ -172,44 +182,111 @@ export function outOfScopePaths(changedPaths: string[], target: Target = getTarg
 export function onEngineeringResult(input: { issue: EngineeringIssue; sha: string; changedPaths: string[]; knowledgeRevision: string }): Action[] {
   const issue = EngineeringIssue.parse(input.issue);
   const bad = outOfScopePaths(input.changedPaths);
-  if (input.changedPaths.length === 0) return retryOrDeadLetter(issue, 'candidate changed nothing', input.knowledgeRevision);
-  if (bad.length) return retryOrDeadLetter(issue, `out-of-scope edit: ${bad.join(', ')}`, input.knowledgeRevision);
+  if (input.changedPaths.length === 0) return retryOrDeadLetter(issue, 'candidate changed nothing', input.knowledgeRevision, { kind: 'scope' });
+  if (bad.length) return retryOrDeadLetter(issue, `out-of-scope edit: ${bad.join(', ')}`, input.knowledgeRevision, { kind: 'scope', sha: input.sha, findings: bad });
 
-  const verifying = EngineeringIssue.parse({ ...issue, status: 'VERIFYING', candidateSha: input.sha });
-  return [
-    { kind: 'upsertIssue', issue: verifying },
-    {
-      kind: 'createTask',
-      id: `verify:${issue.id}:${input.sha}`,
-      channel: 'verification',
-      text: `Verify ${issue.id} at ${input.sha} with trusted tests from main`,
-      labels: { capability: 'verification', step: 'verify' },
-      forProfile: 'verifier-1',
-      meta: {
-        domain: 'verification',
-        taskType: 'VERIFY',
-        capability: 'verification',
-        knowledgePaths: [getTarget().acceptance_path],
-        knowledgeRevision: input.sha,
-        authorizationRef: issue.authorizedBy,
-        attempt: issue.attempt,
-      },
-    },
-  ];
+  // #52: the product critic reviews the exact sha before a Sandbox run is spent on it
+  const reviewing = EngineeringIssue.parse({ ...issue, status: 'REVIEWING', candidateSha: input.sha });
+  return [{ kind: 'upsertIssue', issue: reviewing }, productCritiqueTask(reviewing, input.sha)];
 }
 
-function retryOrDeadLetter(issue: EngineeringIssue, reason: string, knowledgeRevision: string): Action[] {
+export const PRODUCT_CRITIC: Profile = 'product-critic-1';
+
+/** The product critic is its own profile, never the engineer that wrote the candidate. */
+export function pickProductCritic(author: Profile): Profile {
+  if (author === PRODUCT_CRITIC) throw new Error(`${author} cannot review its own candidate`);
+  return PRODUCT_CRITIC;
+}
+
+export function productCritiqueTask(issue: EngineeringIssue, sha: string): CreateTask {
+  return {
+    kind: 'createTask',
+    id: `critique-candidate:${issue.id}:${sha}`,
+    channel: 'product-development',
+    text: `Review candidate ${sha} for ${issue.id}: ${issue.title}\n\nAcceptance criteria (from the issue record):\n${issue.acceptanceCriteria.map((c) => `- ${c}`).join('\n')}`,
+    labels: { capability: 'product-critique', step: 'critique-candidate' },
+    forProfile: pickProductCritic('engineer-1'),
+    meta: {
+      domain: 'product',
+      taskType: 'CRITIQUE_CANDIDATE',
+      capability: 'product-critique',
+      knowledgePaths: [getTarget().product_path],
+      knowledgeRevision: sha,
+      authorizationRef: issue.authorizedBy,
+      attempt: issue.attempt,
+    },
+  };
+}
+
+export function verifyTask(issue: EngineeringIssue, sha: string): CreateTask {
+  return {
+    kind: 'createTask',
+    id: `verify:${issue.id}:${sha}`,
+    channel: 'verification',
+    text: `Verify ${issue.id} at ${sha} with trusted tests from main`,
+    labels: { capability: 'verification', step: 'verify' },
+    forProfile: 'verifier-1',
+    meta: {
+      domain: 'verification',
+      taskType: 'VERIFY',
+      capability: 'verification',
+      knowledgePaths: [getTarget().acceptance_path],
+      knowledgeRevision: sha,
+      authorizationRef: issue.authorizedBy,
+      attempt: issue.attempt,
+    },
+  };
+}
+
+// ---------- product critique -> verify / revision / dead letter (#52) ----------
+export function onProductReview(input: { issue: EngineeringIssue; review: ProductReview; knowledgeRevision: string }): Action[] {
+  const issue = EngineeringIssue.parse(input.issue);
+  const r = ProductReview.parse(input.review);
+  if (r.critic === 'engineer-1') return [{ kind: 'reject', subject: issue.id, reason: 'the engineer cannot review its own candidate' }];
+  if (r.issueId !== issue.id) return [{ kind: 'reject', subject: issue.id, reason: `review is for ${r.issueId}, not ${issue.id}` }];
+  // reviews apply only to the sha they reviewed
+  if (r.sha !== issue.candidateSha) return [{ kind: 'reject', subject: issue.id, reason: `review for ${r.sha} does not match candidate ${issue.candidateSha}` }];
+  if (issue.status !== 'REVIEWING') return [{ kind: 'reject', subject: issue.id, reason: `not under review (status ${issue.status})` }];
+
+  if (r.decision === 'APPROVE') {
+    const verifying = EngineeringIssue.parse({ ...issue, status: 'VERIFYING' });
+    return [{ kind: 'upsertIssue', issue: verifying }, verifyTask(verifying, r.sha)];
+  }
+  const findings = [
+    ...r.criteria.filter((c) => !c.met).map((c) => `not met: ${c.criterion}${c.note ? ` (${c.note})` : ''}`),
+    ...r.scopeViolations.map((v) => `scope: ${v}`),
+    ...r.risks.map((v) => `risk: ${v}`),
+  ];
+  return retryOrDeadLetter(issue, `product critic ${r.decision}`, input.knowledgeRevision, { kind: 'review', sha: r.sha, findings });
+}
+
+/** Review and verification failures count toward MAX_ATTEMPTS; crash retries (claim.fail) don't. */
+function retryOrDeadLetter(
+  issue: EngineeringIssue,
+  reason: string,
+  knowledgeRevision: string,
+  record: Omit<AttemptRecord, 'attempt' | 'reason' | 'findings'> & { findings?: string[] } = { kind: 'verification' },
+): Action[] {
+  const history = [...(issue.history ?? []), { attempt: issue.attempt, reason, ...record, findings: record.findings ?? [] }];
   const next = issue.attempt + 1;
   if (next >= MAX_ATTEMPTS) {
-    const dead = EngineeringIssue.parse({ ...issue, status: 'DEAD_LETTER', candidateSha: undefined, blockedReason: reason });
+    const dead = EngineeringIssue.parse({ ...issue, status: 'DEAD_LETTER', candidateSha: undefined, blockedReason: reason, history });
     return [
       { kind: 'reject', subject: issue.id, reason },
       { kind: 'upsertIssue', issue: dead },
-      { kind: 'decisionRequest', id: `dead-letter:${issue.id}`, text: `${issue.id} failed ${MAX_ATTEMPTS} attempts: ${reason}`, subject: { issueId: issue.id } },
+      { kind: 'decisionRequest', id: `dead-letter:${issue.id}`, text: deadLetterText(dead), subject: { issueId: issue.id } },
     ];
   }
-  const retry = EngineeringIssue.parse({ ...issue, status: 'READY', attempt: next, candidateSha: undefined });
+  const retry = EngineeringIssue.parse({ ...issue, status: 'READY', attempt: next, candidateSha: undefined, history });
   return [{ kind: 'reject', subject: issue.id, reason }, { kind: 'upsertIssue', issue: retry }, engineeringTask(retry, knowledgeRevision)];
+}
+
+/** Dead-letter item for #decisions: every attempt with its sha, findings and test failures. */
+export function deadLetterText(issue: EngineeringIssue): string {
+  const lines = (issue.history ?? []).map(
+    (h) => `- attempt ${h.attempt + 1}${h.sha ? ` @ ${h.sha.slice(0, 7)}` : ''}: ${h.kind} failed, ${h.reason}${h.findings.length ? `\n${h.findings.map((f) => `  - ${f}`).join('\n')}` : ''}`,
+  );
+  return `${issue.id} "${issue.title}" failed ${MAX_ATTEMPTS} attempts and needs the founder.\n\nAttempt history:\n${lines.join('\n')}`;
 }
 
 // ---------- verify -> approval / blocked ----------
@@ -225,6 +302,16 @@ export function authorizationFreshness(issue: EngineeringIssue, hypotheses: Hypo
     return { fresh: false, reason: `authorization stale: ${hypothesisId} v${version} superseded by v${latest.version}` };
   }
   return { fresh: true };
+}
+
+/** The lines of a test run that say what failed, for the next attempt and the dead letter. */
+export function testFailures(output: string): string[] {
+  return output
+    .split('\n')
+    .map((l) => l.trim())
+    .filter((l) => /^(FAIL|×|✗|AssertionError|Error:|not ok)/.test(l) || /\bfailed\b/i.test(l))
+    .slice(0, 6)
+    .map((l) => l.slice(0, 200));
 }
 
 /**
@@ -245,7 +332,7 @@ export function onVerification(input: {
   if (v && (v.sha !== r.sha || v.exitCode !== r.exitCode)) return [{ kind: 'reject', subject: issue.id, reason: `verdict for ${v.sha} does not match result for ${r.sha}` }];
   if (r.exitCode !== 0 || v?.overall === 'FAILED') {
     const why = v?.reasons.length ? v.reasons.join('; ') : `exit ${r.exitCode}`;
-    return retryOrDeadLetter(issue, `verification failed (${why})`, input.knowledgeRevision);
+    return retryOrDeadLetter(issue, `verification failed (${why})`, input.knowledgeRevision, { kind: 'verification', sha: r.sha, findings: testFailures(r.output) });
   }
 
   const f = authorizationFreshness(issue, input.hypotheses);

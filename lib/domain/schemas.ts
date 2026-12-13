@@ -8,6 +8,7 @@ export const TaskType = z.enum([
   'CRITIQUE_HYPOTHESIS',
   'FEATURE',
   'VERIFY',
+  'CRITIQUE_CANDIDATE', // #52 product critic reviews an engineer's candidate
   // not executed in the MVP:
   'BUG',
   'CUSTOMER_RESEARCH',
@@ -15,12 +16,12 @@ export const TaskType = z.enum([
   'STRATEGY_EVALUATION',
 ]);
 export type TaskType = z.infer<typeof TaskType>;
-export const EXECUTABLE_TASK_TYPES = ['GENERATE_HYPOTHESIS', 'CRITIQUE_HYPOTHESIS', 'FEATURE', 'VERIFY'] as const;
+export const EXECUTABLE_TASK_TYPES = ['GENERATE_HYPOTHESIS', 'CRITIQUE_HYPOTHESIS', 'FEATURE', 'VERIFY', 'CRITIQUE_CANDIDATE'] as const;
 
 export const Channel = z.enum(['customer-development', 'product-development', 'verification', 'decisions']);
 export type Channel = z.infer<typeof Channel>;
 
-export const Profile = z.enum(['researcher-1', 'customer-critic-1', 'engineer-1', 'verifier-1', 'strategist-1']);
+export const Profile = z.enum(['researcher-1', 'customer-critic-1', 'engineer-1', 'verifier-1', 'product-critic-1', 'strategist-1']);
 export type Profile = z.infer<typeof Profile>;
 
 const HypothesisId = z.string().regex(/^H-\d+$/, 'hypothesis ids look like H-1');
@@ -71,6 +72,7 @@ export type AuthorizationRef = z.infer<typeof AuthorizationRef>;
 export const IssueStatus = z.enum([
   'READY', // admitted, waiting for an engineer
   'ENGINEERING',
+  'REVIEWING', // #52 product critic is reviewing the candidate
   'VERIFYING',
   'AWAITING_APPROVAL', // verified and fresh: founder approves the merge
   'BLOCKED', // e.g. authorization stale
@@ -80,6 +82,16 @@ export const IssueStatus = z.enum([
   'MERGED', // passed the auto-merge gate (#45) into the target's integration branch, never main
 ]);
 export type IssueStatus = z.infer<typeof IssueStatus>;
+
+/** One failed review or verification cycle. Crash retries (claim.fail) never land here. */
+export const AttemptRecord = z.object({
+  attempt: z.number().int().min(0),
+  sha: GitSha.optional(),
+  kind: z.enum(['review', 'verification', 'scope']),
+  reason: z.string().min(1),
+  findings: z.array(z.string()).default([]),
+});
+export type AttemptRecord = z.infer<typeof AttemptRecord>;
 
 export const EngineeringIssue = z
   .object({
@@ -96,6 +108,8 @@ export const EngineeringIssue = z
     blockedFrom: IssueStatus.optional(),
     /** Merge commit on the integration branch (#45). */
     mergedSha: GitSha.optional(),
+    /** Failed review/verification cycles, oldest first (#52 dead letter shows them). */
+    history: z.array(AttemptRecord).optional(),
   })
   .superRefine((issue, ctx) => {
     if (issue.type === 'FEATURE' && !issue.authorizedBy) {
@@ -103,6 +117,21 @@ export const EngineeringIssue = z
     }
   });
 export type EngineeringIssue = z.infer<typeof EngineeringIssue>;
+
+export const ProductDecision = z.enum(['APPROVE', 'REQUEST_CHANGES', 'REJECT']);
+export type ProductDecision = z.infer<typeof ProductDecision>;
+
+/** #52 product critic's review of one exact candidate sha. */
+export const ProductReview = z.object({
+  issueId: z.string().regex(/^I-\d+$/),
+  sha: GitSha,
+  decision: ProductDecision,
+  criteria: z.array(z.object({ criterion: z.string().min(1), met: z.boolean(), note: z.string().default('') })),
+  scopeViolations: z.array(z.string()).default([]),
+  risks: z.array(z.string()).default([]),
+  critic: Profile,
+});
+export type ProductReview = z.infer<typeof ProductReview>;
 
 export const VerificationResult = z.object({
   sha: GitSha,
