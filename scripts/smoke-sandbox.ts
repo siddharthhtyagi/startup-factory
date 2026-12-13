@@ -17,7 +17,7 @@ const sandbox = await Sandbox.create({ source, timeout: 5 * 60 * 1000 });
 
 try {
   const run = async (script: string) => {
-    const r = await sandbox.runCommand({ cmd: 'bash', args: ['-lc', script] });
+    const r = await sandbox.runCommand({ cmd: 'bash', args: ['-c', script], cwd: 'startup-factory' });
     const out = await r.output('both');
     console.log(`\n$ ${script}\nexit=${r.exitCode}\n${out}`);
     return r.exitCode;
