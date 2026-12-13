@@ -1,0 +1,26 @@
+# secrets
+.env*
+!.env.example
+
+# local board / agent state
+.board/
+
+# candidate worktrees
+.worktrees/
+worktrees/
+
+# deps & build
+node_modules/
+.next/
+out/
+dist/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+
+# vercel
+.vercel
+
+# os / editor
+.DS_Store
+*.log
