@@ -2,6 +2,7 @@
 import { onCritique, onHypothesisGenerated } from '../lib/coordinator/rules';
 import type { Action } from '../lib/coordinator/actions';
 import { onHypothesisSuperseded } from '../lib/coordinator/stale';
+import { onStrategy, strategyTasks } from '../lib/coordinator/strategy';
 import { focusOf, ideaOf, refOf, RESEARCH, onMarketResearch, onProductScan } from '../lib/coordinator/ideas';
 import { Critique, Hypothesis, type Channel, type SfTaskMeta } from '../lib/domain/schemas';
 import { resolve } from 'node:path';
@@ -34,6 +35,9 @@ export type Worker = {
   run: (job: Job) => Promise<Outcome>;
 };
 
+
+const evidenceBlock = (ids: string[] = []) =>
+  store.evidenceById(ids).map((e) => `[${e.id}] (${e.source}, ${e.segment}) ${e.text}`).join('\n');
 
 // #50: the original records, every field, so the critic judges sources itself and not the researcher's notes
 export const evidenceRecords = (ids: string[] = []) =>
@@ -126,6 +130,7 @@ const critic: Worker = {
       knowledgeRevision: meta.knowledgeRevision,
     });
     actions.push(...onHypothesisSuperseded({ newer: judged, issues: store.issues(), openTaskIds: await openTaskIds() }));
+    actions.push(...strategyTasks(actions, meta.knowledgeRevision)); // #42 every stale block gets a strategy recommendation
     return { summary: `${verdict}: ${rationale}`, actions };
   },
 };
@@ -317,5 +322,31 @@ Shape: {"answer": string, "sources": string[]}`,
   },
 };
 
+// #42 strategist-1: when a hypothesis is superseded, recommend how the founder should respond.
+// advice only. onStrategy turns it into a founder decision and nothing else
+const strategist: Worker = {
+  name: 'strategist-1',
+  channel: 'customer-development',
+  capability: 'strategy',
+  async run({ taskId, text, ask, context, stage }) {
+    stage(1);
+    const hypothesisId = text.match(/^HYPOTHESIS: (\S+)/m)?.[1];
+    if (!hypothesisId) throw new Error('strategy task names no hypothesis');
+    const versions = store.hypotheses().filter((h) => h.id === hypothesisId).sort((a, b) => a.version - b.version);
+    const issues = store.issues().filter((i) => i.authorizedBy?.hypothesisId === hypothesisId);
+    const reply = await ask(loadPrompt('strategist-1', {
+      versions: versions.map((h) => `${h.id} v${h.version} [${h.status}]: ${h.claim}`).join('\n'),
+      issues: issues.map((i) => `${i.id} [${i.status}] ${i.title}${i.blockedReason ? ` (${i.blockedReason})` : ''}`).join('\n') || 'none',
+      evidence: evidenceBlock(store.evidence().map((e) => e.id)),
+      context,
+    }));
+    stage(2);
+    const rec = extractJson(reply) as Record<string, unknown>;
+    const actions = onStrategy({ taskId, hypothesisId, rec, knownEvidenceIds: store.evidence().map((e) => e.id) });
+    const ok = actions[0]?.kind === 'decisionRequest';
+    return { summary: ok ? `${rec.recommendation}: ${rec.rationale}` : `rejected: ${(actions[0] as { reason?: string }).reason}`, actions };
+  },
+};
+
 // engineer-1 (#11) and verifier-1 (#12) live in ./build
-export const WORKERS: Worker[] = [...researchWorkers, synthesizer, productScanner, productStrategist, questionAnswerer, researcher, critic, engineer, productCritic, verifier];
+export const WORKERS: Worker[] = [...researchWorkers, synthesizer, productScanner, productStrategist, questionAnswerer, researcher, critic, strategist, engineer, productCritic, verifier];

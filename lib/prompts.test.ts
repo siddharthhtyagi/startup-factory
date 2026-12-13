@@ -4,7 +4,7 @@ import { enforceIndependence, independentSources, sourceKey } from './coordinato
 import type { Evidence } from './domain/schemas';
 import { PROMPTS_DIR, fillPrompt, loadPrompt, promptTemplate } from './prompts';
 
-const LIVE = ['researcher-1', 'customer-critic-1', 'engineer-1', 'product-critic-1', 'verifier-1'];
+const LIVE = ['researcher-1', 'customer-critic-1', 'strategist-1', 'engineer-1', 'product-critic-1', 'verifier-1'];
 const placeholders = (name: string) => [...promptTemplate(name).matchAll(/\{\{\s*([\w-]+)\s*\}\}/g)].map((m) => m[1]);
 const fillAll = (name: string) => loadPrompt(name, Object.fromEntries(placeholders(name).map((k) => [k, `<${k}>`])));
 
