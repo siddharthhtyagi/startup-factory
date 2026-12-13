@@ -1,0 +1,40 @@
+import { describe, expect, it } from 'vitest';
+import { boardView, cleanBody, type BoardTask } from './notes';
+
+const t = (p: Partial<BoardTask>): BoardTask => ({
+  id: Math.random().toString(36), channel: 'customer-development', text: '', labels: {}, state: 'ready',
+  result: null, reason: null, blocked: null, claimedBy: null, createdBy: 'orchestrator', createdAt: '2026-12-13T22:00:00Z', ...p,
+});
+
+describe('boardView', () => {
+  const idea = 'Market research\n\nREF: idea-2\nIDEA: incident app for stores\n\n```json\n{}\n```';
+  const tasks = [
+    t({ text: 'old\n\nREF: idea-1\nIDEA: old idea', createdAt: '2026-12-13T21:00:00Z' }),
+    t({ text: idea, state: 'claimed', claimedBy: 'researcher-1', labels: { capability: 'market-research' } }),
+    t({ text: 'Product development asks: hide or sort?\n\nREF: idea-2', createdBy: 'engineer-1', state: 'completed', labels: { capability: 'customer-question' }, createdAt: '2026-12-13T22:01:00Z' }),
+    t({ channel: 'decisions', text: 'Pick a pivot\n\nREF: idea-2', createdAt: '2026-12-13T22:02:00Z' }),
+  ];
+  const view = boardView(tasks);
+
+  it('shows only the newest idea', () => {
+    expect(view.ref).toBe('idea-2');
+    expect(view.idea).toBe('incident app for stores');
+    expect(view.notes).toHaveLength(3);
+  });
+
+  it('puts notes in the right column with the agent who has them', () => {
+    expect(view.notes.map((n) => [n.column, n.agent])).toEqual([
+      ['doing', 'researcher-1'],
+      ['done', 'researcher-1'],
+      ['you', null],
+    ]);
+  });
+
+  it('records handoffs between teams', () => {
+    expect(view.handoffs).toEqual([expect.objectContaining({ from: 'product', to: 'customer' })]);
+  });
+});
+
+it('strips bookkeeping from the note body', () => {
+  expect(cleanBody('Do it\n\nREF: x\nIDEA: y\n\n```json\n{}\n```')).toBe('Do it');
+});

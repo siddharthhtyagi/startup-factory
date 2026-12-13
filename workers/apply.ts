@@ -29,26 +29,28 @@ export function readMeta(text: string): SfTaskMeta {
   return SfTaskMeta.parse(JSON.parse(found[1]));
 }
 
-export async function createTask(sf: Handle, a: Omit<CreateTask, 'kind'>) {
+// ref ties every follow-up task to the founder's idea, so the board can group them
+export async function createTask(sf: Handle, a: Omit<CreateTask, 'kind'>, ref?: string) {
   const meta = SfTaskMeta.parse(a.meta);
+  const tag = ref && !/^REF: /m.test(a.text) ? `\n\nREF: ${ref}` : '';
   const { task } = await sf.tasks.create(a.channel, {
     id: a.id,
-    text: `${a.text}\n\n${fence(meta)}`,
+    text: `${a.text}${tag}\n\n${fence(meta)}`,
     labels: a.labels,
     ...(a.needs && { needs: a.needs }),
   });
   return task;
 }
 
-export async function apply(sf: Handle, actions: Action[]) {
+export async function apply(sf: Handle, actions: Action[], ref?: string) {
   for (const a of actions) {
-    if (a.kind === 'createTask') await createTask(sf, a);
+    if (a.kind === 'createTask') await createTask(sf, a, ref);
     else if (a.kind === 'upsertIssue') saveIssue(a.issue);
     else if (a.kind === 'blockTask') await sf.tasks.block(a.taskId, a.reason);
     else if (a.kind === 'unblockTask') await sf.tasks.unblock(a.taskId);
     else if (a.kind === 'cancelTask') await sf.tasks.cancel(a.taskId, a.reason);
     else if (a.kind === 'decisionRequest')
-      await sf.tasks.create('decisions', { id: a.id, text: a.text, labels: { step: 'decision', capability: 'founder' } });
+      await sf.tasks.create('decisions', { id: a.id, text: ref ? `${a.text}\n\nREF: ${ref}` : a.text, labels: { step: 'decision', capability: 'founder' } });
     else console.log(`rejected ${a.subject}: ${a.reason}`);
   }
 }

@@ -26,7 +26,7 @@ export function IdeaChat({ hasIdea }: { hasIdea: boolean }) {
   }
 
   return (
-    <form onSubmit={submit} className="rounded-xl border bg-white p-3 shadow-xs focus-within:ring-2 focus-within:ring-zinc-900/10">
+    <form onSubmit={submit} className="rounded-2xl border border-black/10 bg-white p-3 shadow-[0_10px_30px_-15px_rgba(0,0,0,0.3)] focus-within:ring-2 focus-within:ring-zinc-900/10">
       <textarea
         value={text}
         onChange={(e) => setText(e.target.value)}

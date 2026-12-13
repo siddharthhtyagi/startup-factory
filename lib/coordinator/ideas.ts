@@ -47,7 +47,7 @@ export function onMarketResearch(input: { ideaId: string; idea: string; evidence
     task({
       id: `hypothesis:${input.ideaId}`,
       channel: 'customer-development',
-      text: `Generate a hypothesis from the customer evidence (${input.evidenceIds.join(', ')})\n\nREF: ${input.ideaId}\nIDEA: ${input.idea}`,
+      text: `Turn the evidence into a hypothesis\nEvidence: ${input.evidenceIds.join(', ')}\n\nREF: ${input.ideaId}\nIDEA: ${input.idea}`,
       labels: { capability: 'customer-research', step: 'hypothesis' },
       needs: [input.researchTaskId],
       meta: {

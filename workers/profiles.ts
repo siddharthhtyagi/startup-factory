@@ -9,7 +9,16 @@ import { z } from 'zod';
 import { extractJson, type Ask } from './droid';
 import * as store from './store';
 
-export type Job = { taskId: string; text: string; meta: SfTaskMeta; ask: Ask; openTaskIds: () => Promise<Record<string, string[]>> };
+// context: what the other team already learned about the same idea. this is how the two teams stay in sync
+export type Job = {
+  taskId: string;
+  text: string;
+  meta: SfTaskMeta;
+  ask: Ask;
+  context: string;
+  step: (s: string) => void;
+  openTaskIds: () => Promise<Record<string, string[]>>;
+};
 // replies are posted on other threads, so one team can answer the other
 export type Outcome = { summary: string; actions: Action[]; replies?: { to: string; text: string }[] };
 export type Worker = {
@@ -34,15 +43,17 @@ const researcher: Worker = {
   name: 'researcher-1',
   channel: 'customer-development',
   capability: 'customer-research',
-  async run({ taskId, text, meta, ask }) {
+  async run({ taskId, text, meta, ask, context, step }) {
     const idea = ideaOf(text);
+    step('Writing a hypothesis from the evidence');
     const ids = text.match(/\bE-[\w-]+\b/g) ?? [];
     const reply = await ask(`You are a customer researcher. ${GUARD}${idea ? `\nThe founder's idea: ${idea}` : ''}
 Write one testable hypothesis about a problem these users have and what they need.
 Claim only what the evidence can show today. Do not predict time saved or other effects of a feature nobody has built.
 Shape: {"claim": string, "segment": string, "supportingEvidenceIds": string[], "contradictingEvidenceIds": string[]}
 
-${evidenceBlock(ids)}`);
+${evidenceBlock(ids)}
+${context}`);
     const draft = Hypothesis.pick({ claim: true, segment: true, supportingEvidenceIds: true, contradictingEvidenceIds: true })
       .parse(extractJson(reply));
     const id = meta.authorizationRef?.hypothesisId ?? `H-${new Set(store.hypotheses().map((h) => h.id)).size + 1}`;
@@ -68,7 +79,8 @@ const critic: Worker = {
   name: 'customer-critic-1',
   channel: 'customer-development',
   capability: 'customer-critique',
-  async run({ meta, ask, openTaskIds }) {
+  async run({ meta, ask, openTaskIds, step }) {
+    step(`Checking ${meta.authorizationRef?.hypothesisId ?? 'the hypothesis'} against the evidence`);
     const ref = meta.authorizationRef;
     const h = store.hypotheses().find((x) => x.id === ref?.hypothesisId && x.version === ref?.version);
     if (!h) throw new Error(`no record for ${ref?.hypothesisId} v${ref?.version}`);
@@ -116,20 +128,23 @@ const marketResearcher: Worker = {
   name: 'researcher-1',
   channel: 'customer-development',
   capability: 'market-research',
-  async run({ taskId, text, meta, ask }) {
+  async run({ taskId, text, meta, ask, context, step }) {
     const idea = ideaOf(text);
+    step('Looking for competitors, reviews and social posts');
     const reply = await ask(
       `You are a customer development researcher validating a founder's startup idea. ${WEB}
 
 The idea: ${idea}
+${context}
 
 Find out whether the problem is real. Look for 2 to 4 existing competitors and read their reviews (app stores, G2, Capterra, Trustpilot), and look at Reddit, forums or social media for what people say about this problem.
 Collect up to 6 pieces of evidence: short quotes from real people, each with the page URL as source and who they are as segment. Focus on complaints and unmet needs.
 Decide if the problem is real and suggest pivots if the idea as stated is weak.
 Shape: {"problemIsReal": "yes"|"no"|"unclear", "summary": string, "competitors": [{"name": string, "url": string, "complaints": string[]}], "evidence": [{"source": string, "segment": string, "quote": string}], "pivots": string[]}`,
-      { web: true },
+      { web: true, onStep: step },
     );
     const f = Findings.parse(extractJson(reply));
+    step(`Found ${f.competitors.length} competitors and ${f.evidence.length} pieces of evidence`);
     const ideaId = refOf(text);
     const today = new Date().toISOString().slice(0, 10);
     const ids = f.evidence.map((e, i) => {
@@ -161,18 +176,22 @@ const productScanner: Worker = {
   name: 'engineer-1',
   channel: 'product-development',
   capability: 'product-scan',
-  async run({ taskId, text, meta, ask }) {
+  async run({ taskId, text, meta, ask, context, step }) {
     const idea = ideaOf(text);
+    step('Reading the product code');
     const reply = await ask(
       `You are a product engineer. Read the code in this folder. Do not change any files.
 The founder's idea: ${idea}
+${context}
+Do not ask customers anything the other team already answered.
 
 In two sentences, say what the product does today and what is missing for the idea.
 Then list up to 2 questions that only real customers can answer and that would change what we build next.
 Reply with one JSON object and nothing else. Shape: {"summary": string, "questions": string[]}`,
-      { cwd: resolve('demo-product') },
+      { cwd: resolve('demo-product'), onStep: step },
     );
     const s = Scan.parse(extractJson(reply));
+    if (s.questions.length) step(`Sending ${s.questions.length} question(s) to customer development`);
     const ideaId = refOf(text);
     return {
       summary: `${s.summary}${s.questions.length ? ` Asked customer development: ${s.questions.join(' / ')}` : ''}`,
@@ -185,7 +204,8 @@ const questionAnswerer: Worker = {
   name: 'researcher-1',
   channel: 'customer-development',
   capability: 'customer-question',
-  async run({ text, ask }) {
+  async run({ text, ask, context, step }) {
+    step('Researching the answer for product development');
     const question = text.match(/^Product development asks: (.*)$/m)?.[1] ?? text;
     const re = text.match(/^RE: (\S+)/m)?.[1];
     const reply = await ask(
@@ -193,11 +213,12 @@ const questionAnswerer: Worker = {
 The founder's idea: ${ideaOf(text)}
 Known evidence:
 ${evidenceBlock()}
+${context}
 
 Question: ${question}
 Answer from evidence and what real users say online. Cite sources.
 Shape: {"answer": string, "sources": string[]}`,
-      { web: true },
+      { web: true, onStep: step },
     );
     const a = z.object({ answer: z.string().min(1), sources: z.array(z.string()) }).parse(extractJson(reply));
     const out = `${a.answer}${a.sources.length ? ` Sources: ${a.sources.join(', ')}` : ''}`;

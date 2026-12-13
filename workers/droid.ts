@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { AutonomyLevel, DroidMessageType, createSession } from '@factory/droid-sdk/node';
 
 // web: allow read only tools like web search. cwd: run inside a real folder instead of an empty one
-export type AskOptions = { web?: boolean; cwd?: string };
+export type AskOptions = { web?: boolean; cwd?: string; onStep?: (step: string) => void };
 export type Ask = (prompt: string, opts?: AskOptions) => Promise<string>;
 
 export const askDroid: Ask = async (prompt, opts = {}) => {
@@ -17,6 +17,7 @@ export const askDroid: Ask = async (prompt, opts = {}) => {
     let text = '';
     for await (const msg of session.stream(prompt)) {
       if (msg.type === DroidMessageType.Assistant) text += msg.text;
+      if (msg.type === DroidMessageType.ToolCall) opts.onStep?.(describeTool(msg.name, msg.input));
       if (msg.type === DroidMessageType.Result && !msg.success) throw new Error(msg.error?.message ?? msg.subtype);
     }
     return text;
@@ -25,6 +26,14 @@ export const askDroid: Ask = async (prompt, opts = {}) => {
     if (!opts.cwd) rmSync(cwd, { recursive: true, force: true });
   }
 };
+
+// one short line per tool call, so the founder can follow along
+function describeTool(name: string, input: unknown) {
+  const i = (input ?? {}) as Record<string, unknown>;
+  const arg = i.query ?? i.url ?? i.file_path ?? i.path ?? i.pattern ?? i.command ?? '';
+  const label: Record<string, string> = { WebSearch: 'Searching the web', FetchUrl: 'Reading', Read: 'Reading file', LS: 'Listing folder', Grep: 'Searching code', Glob: 'Finding files' };
+  return `${label[name] ?? name}${arg ? `: ${String(arg).slice(0, 120)}` : ''}`;
+}
 
 // models sometimes wrap json in prose or a code fence
 export function extractJson(text: string): unknown {
