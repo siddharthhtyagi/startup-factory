@@ -1,0 +1,15 @@
+{
+  "id": "H-1",
+  "version": 1,
+  "claim": "Retail store staff who triage the incident list can't tell reviewed incidents from unreviewed ones, because both appear mixed together in one list. This leads them to reread incidents they already handled and sometimes miss new ones. They need the list to separate unreviewed incidents from reviewed ones, or to show each incident's review status clearly.",
+  "segment": "Retail store managers and shift leads who triage the incident list daily, with district managers who oversee several stores as a related secondary segment",
+  "supportingEvidenceIds": [
+    "E-A1",
+    "E-A2",
+    "E-A3",
+    "E-A4"
+  ],
+  "contradictingEvidenceIds": [],
+  "status": "SUPPORTED",
+  "author": "researcher-1"
+}

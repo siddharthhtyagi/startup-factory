@@ -1,0 +1,21 @@
+{
+  "id": "H-1",
+  "version": 3,
+  "claim": "Retail store staff (store managers and shift leads) have trouble finding the incidents that need action in the incident list. The evidence points to false-positive alerts as the main cause, more than mixing reviewed and unreviewed incidents. Examples are scale-drift alarms that fire at lane power-up and 'repeated void' alerts raised on normal returns. In the two stores that already tried a 'hide reviewed' view, a real cooler alarm stayed unreviewed and buried under about forty unreviewed scale-drift alerts. Hypothesis to test: in these users' incident lists, most unreviewed incidents are false positives, and real incidents go unnoticed mainly because of this noise rather than because reviewed items clutter the list. These users need fewer false alarms raised, or a way to tell real alarms from false ones, more than they need to hide reviewed items. One part of the problem may be separate: district managers cannot see which incidents a store manager has already reviewed.",
+  "segment": "Retail store managers and shift leads who triage the daily incident list; district managers and loss prevention are related, with different needs",
+  "supportingEvidenceIds": [
+    "E-B1",
+    "E-B2",
+    "E-B3",
+    "E-B4",
+    "E-B5",
+    "E-A2"
+  ],
+  "contradictingEvidenceIds": [
+    "E-A1",
+    "E-A3",
+    "E-A4"
+  ],
+  "status": "REVISE",
+  "author": "researcher-1"
+}
