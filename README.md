@@ -83,7 +83,7 @@ npm run engineer -- my-task-1
 npm run verify -- sf/my-task-1 <sha>
 ```
 
-**6. Stale authorization:** add the contradicting evidence, then run the worker again:
+**6. Stale authorization:** add the contradicting evidence, ask for a new hypothesis version (`npm run revise -- H-1`), then run the worker again:
 ```bash
 cp workspace/customer-development/scenario-b/*.md workspace/customer-development/evidence/
 ```
@@ -93,7 +93,7 @@ cp workspace/customer-development/scenario-b/*.md workspace/customer-development
 - **Research → critique.** A hypothesis like "store teams can't tell new incidents from reviewed ones" is created and judged `SUPPORTED`. It is saved to `workspace/customer-development/hypotheses/`.
 - **Engineering.** Factory adds `filterIncidents(incidents, { reviewed })` to `demo-product/` on branch `sf/<taskId>`, committed by `engineer-1`. A diff that touches anything outside `demo-product/` is rejected and never pushed.
 - **Verification.** In our runs, the Sandbox printed `trusted tests, vitest.config.ts from main @ 72aca00…`, then `Tests 3 passed (3)` and `pass 8 / fail 0`, which is a **PASS**. We also ran a deliberately broken candidate that weakened the test to always pass. Main's test ran instead and the candidate **FAILED** with `1 failed | 2 passed (3)`. Both reports are in `workspace/artifacts/verification/`.
-- **Stale authorization.** After Scenario B is added, the researcher writes hypothesis v2. The verified filter candidate is blocked with `authorization stale: H-x v1 superseded by v2` (H-x is the hypothesis id), and a decision ("re-authorize or reject?") appears in the dashboard's inbox.
+- **Stale authorization.** After Scenario B is added (`cp …scenario-b/*.md …evidence/` then `npm run revise -- H-1`), the researcher writes a new version of H-1. In our live run the critic kept v2 SUPPORTED (it weighed E-B1..E-B3 as a separate problem) and returned REVISE on v3 once E-B4/E-B5 were in; the verified filter candidate was then blocked with `authorization stale: H-1 v1 superseded by v3`, and a decision ("re-authorize or reject?") appears in the dashboard's inbox.
 
 ## Known limitations
 
