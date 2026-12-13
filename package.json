@@ -15,7 +15,8 @@
     "smoke:sandbox": "tsx --env-file-if-exists=.env.local scripts/smoke-sandbox.ts",
     "typecheck": "tsc --noEmit",
     "board:schemas": "tsx --env-file-if-exists=.env.local scripts/register-schemas.ts",
-    "verify": "tsx --env-file-if-exists=.env.local scripts/run-verify.ts"
+    "verify": "tsx --env-file-if-exists=.env.local scripts/run-verify.ts",
+    "engineer": "tsx --env-file-if-exists=.env.local scripts/run-engineering.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
