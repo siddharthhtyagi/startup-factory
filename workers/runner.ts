@@ -75,9 +75,22 @@ const chunks = (text: string, size: number) => {
   return out;
 };
 
+// the board only hands an actor its own principal's tasks unless it names other owners.
+// ideas posted on the live site are owned by the vercel project, so collect every owner with open work
+const owners = new Map<string, { at: number; ids: string[] }>();
+async function ownersIn(sf: Handle, channel: string): Promise<string[]> {
+  const hit = owners.get(channel);
+  if (hit && Date.now() - hit.at < 20_000) return hit.ids;
+  const { tasks } = await sf.tasks.list({ channel }).catch(() => ({ tasks: [] as { message: { task?: { owner?: string | null } } }[] }));
+  const ids = [...new Set(tasks.map((t) => t.message.task?.owner).filter((o): o is string => !!o))];
+  owners.set(channel, { at: Date.now(), ids });
+  return ids;
+}
+
 export async function runOne(b: Board, worker: Worker, ask: Ask): Promise<boolean> {
   const sf = b.as(worker.name);
-  const claim = await sf.tasks.claim({ channel: worker.channel, label: { capability: worker.capability }, lease: LEASE_S, wait: 5 });
+  const from = await ownersIn(sf, worker.channel);
+  const claim = await sf.tasks.claim({ channel: worker.channel, label: { capability: worker.capability }, lease: LEASE_S, wait: 5, ...(from.length && { from }) });
   if (!claim) return false;
 
   console.log(`${worker.name} claimed ${claim.task.id}`);

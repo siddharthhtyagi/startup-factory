@@ -19,7 +19,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "Startup Factory",
-  description: "Evidence-driven agent factory",
+  description: "A multi-agent critic that pressure-tests your startup idea and builds only what the evidence supports",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
