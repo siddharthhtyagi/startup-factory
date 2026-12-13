@@ -1,0 +1,11 @@
+{
+  "name": "demo-product",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Tiny retail-incident module. The only folder Factory may modify.",
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "test": "node --test src/"
+  }
+}
