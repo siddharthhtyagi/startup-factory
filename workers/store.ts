@@ -55,8 +55,17 @@ export const evidenceById = (ids: string[]) => {
   return picked.length ? picked : all;
 };
 
-export function featureProposal(): { id: string; title: string; acceptanceCriteria: string[]; depth: number } {
-  return { ...load('workers/fixtures/feature.json'), depth: 1 };
+// the feature a hypothesis suggests, written by the researcher, read when the critic supports it
+const PROPOSALS = 'product-development/proposals';
+type Proposal = { title: string; acceptanceCriteria: string[] };
+
+export const saveProposal = (hypothesisId: string, p: Proposal) => save(PROPOSALS, `${hypothesisId}.json`, p);
+
+export function proposalFor(hypothesisId: string): { id: string; title: string; acceptanceCriteria: string[]; depth: number } | undefined {
+  const path = join(root(), PROPOSALS, `${hypothesisId}.json`);
+  if (!existsSync(path)) return undefined;
+  const p = load(path) as Proposal;
+  return { id: `I-${issues().length + 1}`, title: p.title, acceptanceCriteria: p.acceptanceCriteria, depth: 1 };
 }
 
 export function revision() {

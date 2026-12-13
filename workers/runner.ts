@@ -5,6 +5,7 @@ import { board, type Board } from '@vercel/board';
 import { apply, createTask, readMeta, setupSchema, type Handle } from './apply';
 import { askDroid, type Ask } from './droid';
 import { WORKERS, type Worker } from './profiles';
+import { stagesFor } from '../lib/board/stages';
 import * as store from './store';
 
 const LEASE_S = 300;
@@ -66,22 +67,30 @@ export async function runOne(b: Board, worker: Worker, ask: Ask): Promise<boolea
   const beat = setInterval(() => claim.renew(LEASE_S).catch(() => {}), 60_000);
   try {
     const meta = readMeta(claim.task.text);
-    // progress notes go on the task thread so the dashboard can show each step
-    let posted = 0;
+    // progress notes go on the task thread so the dashboard can show done and left
+    const stages = stagesFor(worker.capability);
+    let details = 0;
     let last = 0;
+    const post = (text: string) => sf.reply(claim.task.id, text).catch(() => {});
+    const stage = (n: number) => {
+      const label = stages[Math.min(n, stages.length - 1)];
+      console.log(`  ${worker.name}: [${n + 1}/${stages.length}] ${label}`);
+      post(`▸ #${n} ${label}`);
+    };
     const step = (s: string) => {
-      if (posted >= 15 || Date.now() - last < 1500) return;
-      posted++;
+      if (details >= 15 || Date.now() - last < 1500) return;
+      details++;
       last = Date.now();
       console.log(`  ${worker.name}: ${s}`);
-      sf.reply(claim.task.id, `▸ ${s}`).catch(() => {});
+      post(`▸ ${s}`);
     };
-    step(`${worker.name} picked this up`);
+    stage(0);
     const context = await teamContext(sf, claim.task.text, claim.task.id);
-    if (context) step('Read what the other team found so far');
+    stage(1);
     const ref = claim.task.text.match(REF)?.[1];
-    const { summary, actions, replies } = await worker.run({ taskId: claim.task.id, text: claim.task.text, meta, ask, context, step, openTaskIds: () => openTaskIds(sf) });
+    const { summary, actions, replies } = await worker.run({ taskId: claim.task.id, text: claim.task.text, meta, ask, context, step, stage, openTaskIds: () => openTaskIds(sf) });
     await apply(sf, actions, ref);
+    stage(stages.length - 1);
     for (const r of replies ?? []) await sf.reply(r.to, r.text.slice(0, 4000)).catch((e) => console.warn('reply failed', e.message));
     await claim.complete(summary.slice(0, 1000)); // board limit
     console.log(`${worker.name} completed: ${summary}`);

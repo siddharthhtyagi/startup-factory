@@ -21,6 +21,7 @@ export type Note = {
   column: Column;
   title: string;
   body: string;
+  capability: string;
   agent: string | null;
   from: Team | 'orchestrator' | null; // set when another team handed this over
   state: string;
@@ -84,6 +85,7 @@ export function toNote(t: BoardTask): Note {
     team,
     column: column(t),
     title: titleOf(t.text),
+    capability: t.channel === 'decisions' ? 'founder' : (t.labels.capability ?? ''),
     body: cleanBody(t.text),
     agent: t.claimedBy ?? (worked ? (WORKER[t.labels.capability ?? ''] ?? null) : null),
     from: creatorTeam && creatorTeam !== 'orchestrator' && creatorTeam !== team ? creatorTeam : null,

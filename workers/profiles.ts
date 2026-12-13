@@ -17,6 +17,7 @@ export type Job = {
   ask: Ask;
   context: string;
   step: (s: string) => void;
+  stage: (n: number) => void; // see lib/board/stages.ts
   openTaskIds: () => Promise<Record<string, string[]>>;
 };
 // replies are posted on other threads, so one team can answer the other
@@ -39,18 +40,21 @@ const known = (ids: string[]) => {
   return ids.filter((id) => have.has(id));
 };
 
+const Feature = z.object({ title: z.string().min(1), acceptanceCriteria: z.array(z.string().min(1)).min(1).max(5) });
+
 const researcher: Worker = {
   name: 'researcher-1',
   channel: 'customer-development',
   capability: 'customer-research',
-  async run({ taskId, text, meta, ask, context, step }) {
+  async run({ taskId, text, meta, ask, context, stage }) {
     const idea = ideaOf(text);
-    step('Writing a hypothesis from the evidence');
+    stage(2);
     const ids = text.match(/\bE-[\w-]+\b/g) ?? [];
     const reply = await ask(`You are a customer researcher. ${GUARD}${idea ? `\nThe founder's idea: ${idea}` : ''}
 Write one testable hypothesis about a problem these users have and what they need.
 Claim only what the evidence can show today. Do not predict time saved or other effects of a feature nobody has built.
-Shape: {"claim": string, "segment": string, "supportingEvidenceIds": string[], "contradictingEvidenceIds": string[]}
+Also propose the smallest feature that would address the need, with 2 or 3 testable acceptance criteria.
+Shape: {"claim": string, "segment": string, "supportingEvidenceIds": string[], "contradictingEvidenceIds": string[], "feature": {"title": string, "acceptanceCriteria": string[]}}
 
 ${evidenceBlock(ids)}
 ${context}`);
@@ -67,6 +71,8 @@ ${context}`);
       status: 'PROPOSED',
       author: 'researcher-1',
     });
+    const feature = Feature.safeParse((extractJson(reply) as { feature?: unknown }).feature);
+    if (feature.success) store.saveProposal(h.id, feature.data);
     store.saveHypothesis(h);
     return {
       summary: `${h.id} v${h.version}: ${h.claim}`,
@@ -79,8 +85,8 @@ const critic: Worker = {
   name: 'customer-critic-1',
   channel: 'customer-development',
   capability: 'customer-critique',
-  async run({ meta, ask, openTaskIds, step }) {
-    step(`Checking ${meta.authorizationRef?.hypothesisId ?? 'the hypothesis'} against the evidence`);
+  async run({ meta, ask, openTaskIds, stage }) {
+    stage(1);
     const ref = meta.authorizationRef;
     const h = store.hypotheses().find((x) => x.id === ref?.hypothesisId && x.version === ref?.version);
     if (!h) throw new Error(`no record for ${ref?.hypothesisId} v${ref?.version}`);
@@ -93,6 +99,7 @@ Shape: {"verdict": "SUPPORTED"|"NEEDS_MORE_EVIDENCE"|"CONTRADICTED"|"REVISE", "r
 Hypothesis: ${h.claim} (segment: ${h.segment})
 
 ${evidenceBlock([...h.supportingEvidenceIds, ...h.contradictingEvidenceIds])}`);
+    stage(2);
     const { verdict, rationale } = Critique.pick({ verdict: true, rationale: true }).parse(extractJson(reply));
     const critique = Critique.parse({ hypothesisId: h.id, hypothesisVersion: h.version, verdict, rationale, critic: 'customer-critic-1' });
     const judged = { ...h, status: verdict };
@@ -102,8 +109,8 @@ ${evidenceBlock([...h.supportingEvidenceIds, ...h.contradictingEvidenceIds])}`);
       critique,
       hypothesis: judged,
       hypotheses: store.hypotheses(),
-      // only the first supported version opens the feature. later versions go through the stale rule
-      featureProposal: store.issues().length ? undefined : store.featureProposal(),
+      // the first supported version opens its feature. later versions go through the stale rule
+      featureProposal: store.issues().some((i) => i.authorizedBy?.hypothesisId === h.id) ? undefined : store.proposalFor(h.id),
       knowledgeRevision: meta.knowledgeRevision,
     });
     actions.push(...onHypothesisSuperseded({ newer: judged, issues: store.issues(), openTaskIds: await openTaskIds() }));
@@ -128,9 +135,9 @@ const marketResearcher: Worker = {
   name: 'researcher-1',
   channel: 'customer-development',
   capability: 'market-research',
-  async run({ taskId, text, meta, ask, context, step }) {
+  async run({ taskId, text, meta, ask, context, step, stage }) {
     const idea = ideaOf(text);
-    step('Looking for competitors, reviews and social posts');
+    stage(2);
     const reply = await ask(
       `You are a customer development researcher validating a founder's startup idea. ${WEB}
 
@@ -144,7 +151,8 @@ Shape: {"problemIsReal": "yes"|"no"|"unclear", "summary": string, "competitors":
       { web: true, onStep: step },
     );
     const f = Findings.parse(extractJson(reply));
-    step(`Found ${f.competitors.length} competitors and ${f.evidence.length} pieces of evidence`);
+    stage(3);
+    step(`Found ${f.competitors.length} competitors and ${f.evidence.length} pieces of evidence. Problem real: ${f.problemIsReal}`);
     const ideaId = refOf(text);
     const today = new Date().toISOString().slice(0, 10);
     const ids = f.evidence.map((e, i) => {
@@ -176,9 +184,9 @@ const productScanner: Worker = {
   name: 'engineer-1',
   channel: 'product-development',
   capability: 'product-scan',
-  async run({ taskId, text, meta, ask, context, step }) {
+  async run({ taskId, text, meta, ask, context, step, stage }) {
     const idea = ideaOf(text);
-    step('Reading the product code');
+    stage(2);
     const reply = await ask(
       `You are a product engineer. Read the code in this folder. Do not change any files.
 The founder's idea: ${idea}
@@ -186,12 +194,14 @@ ${context}
 Do not ask customers anything the other team already answered.
 
 In two sentences, say what the product does today and what is missing for the idea.
+If the code has nothing to do with the idea, say so and describe the smallest first version worth building instead.
 Then list up to 2 questions that only real customers can answer and that would change what we build next.
 Reply with one JSON object and nothing else. Shape: {"summary": string, "questions": string[]}`,
       { cwd: resolve('demo-product'), onStep: step },
     );
     const s = Scan.parse(extractJson(reply));
-    if (s.questions.length) step(`Sending ${s.questions.length} question(s) to customer development`);
+    stage(3);
+    step(s.summary);
     const ideaId = refOf(text);
     return {
       summary: `${s.summary}${s.questions.length ? ` Asked customer development: ${s.questions.join(' / ')}` : ''}`,
@@ -204,8 +214,8 @@ const questionAnswerer: Worker = {
   name: 'researcher-1',
   channel: 'customer-development',
   capability: 'customer-question',
-  async run({ text, ask, context, step }) {
-    step('Researching the answer for product development');
+  async run({ text, ask, context, step, stage }) {
+    stage(2);
     const question = text.match(/^Product development asks: (.*)$/m)?.[1] ?? text;
     const re = text.match(/^RE: (\S+)/m)?.[1];
     const reply = await ask(

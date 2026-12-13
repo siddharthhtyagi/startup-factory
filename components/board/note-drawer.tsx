@@ -1,9 +1,10 @@
 'use client';
 
 import { AnimatePresence, motion } from 'motion/react';
-import { X } from 'lucide-react';
+import { Check, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { Note } from '@/lib/dashboard/notes';
+import { progress, type StageStatus } from '@/lib/dashboard/progress';
 import { cn } from '@/lib/utils';
 import { TEAM } from './theme';
 
@@ -48,8 +49,8 @@ export function NoteDrawer({ note, onClose }: { note: Note | null; onClose: () =
   }, [onClose]);
 
   const steps = loaded && loaded.id === id ? loaded.steps : [];
-  const progress = steps.filter((s) => s.text.startsWith('▸'));
   const messages = steps.filter((s) => !s.text.startsWith('▸'));
+  const p = progress(note?.capability ?? '', note?.state ?? 'ready', steps);
 
   return (
     <AnimatePresence>
@@ -87,26 +88,43 @@ export function NoteDrawer({ note, onClose }: { note: Note | null; onClose: () =
 
             <div className="space-y-6 p-6">
               <section>
-                <h3 className="text-xs font-semibold tracking-wider text-zinc-500 uppercase">What the agent is doing</h3>
-                {progress.length ? (
-                  <ol className="mt-3 space-y-0">
-                    {progress.map((s, i) => {
-                      const current = live && i === progress.length - 1;
-                      return (
-                        <motion.li key={s.id} initial={{ opacity: 0, x: 8 }} animate={{ opacity: 1, x: 0 }} className="relative flex gap-3 pb-4 last:pb-0">
-                          {i < progress.length - 1 && <span className="absolute top-3 left-[5px] h-full w-px bg-zinc-200" />}
-                          <span className={cn('relative mt-1.5 size-[11px] shrink-0 rounded-full border-2', current ? 'animate-pulse border-sky-500 bg-sky-500' : 'border-zinc-900 bg-zinc-900')} />
-                          <div className="min-w-0">
-                            <p className="text-sm leading-snug break-words text-zinc-800">{s.text.replace(/^▸\s*/, '')}</p>
-                            <p className="text-[11px] text-zinc-400">{new Date(s.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' })}</p>
-                          </div>
-                        </motion.li>
-                      );
-                    })}
-                  </ol>
-                ) : (
-                  <p className="mt-3 text-sm text-zinc-500">{note.column === 'todo' ? 'No agent has picked this up yet.' : 'No steps recorded.'}</p>
-                )}
+                <div className="flex items-baseline justify-between">
+                  <h3 className="text-xs font-semibold tracking-wider text-zinc-500 uppercase">Progress</h3>
+                  <span className="text-xs tabular-nums text-zinc-500">
+                    {p.done} of {p.total} done
+                  </span>
+                </div>
+                <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-zinc-200/80">
+                  <motion.div
+                    className={cn('h-full rounded-full', note.state === 'failed' ? 'bg-rose-500' : p.percent === 100 ? 'bg-emerald-500' : 'bg-zinc-900')}
+                    initial={{ width: 0 }}
+                    animate={{ width: `${Math.max(p.percent, live ? 4 : 0)}%` }}
+                    transition={{ type: 'spring', stiffness: 120, damping: 20 }}
+                  />
+                </div>
+
+                <ol className="mt-5">
+                  {p.stages.map((st, i) => (
+                    <li key={st.label} className="relative flex gap-3 pb-4 last:pb-0">
+                      {i < p.stages.length - 1 && (
+                        <span className={cn('absolute top-5 left-[9px] h-[calc(100%-12px)] w-px', st.status === 'done' ? 'bg-zinc-900' : 'bg-zinc-200')} />
+                      )}
+                      <StageDot status={st.status} />
+                      <div className="min-w-0 flex-1">
+                        <p className={cn('text-sm leading-5', st.status === 'left' ? 'text-zinc-400' : 'text-zinc-900', st.status === 'current' && 'font-medium')}>
+                          {st.label}
+                          {st.status === 'current' && <span className="ml-2 text-xs font-normal text-sky-600">in progress</span>}
+                          {st.status === 'failed' && <span className="ml-2 text-xs font-normal text-rose-600">stopped here</span>}
+                        </p>
+                        {st.details.slice(-4).map((d, j) => (
+                          <motion.p key={j} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mt-1 truncate text-xs text-zinc-500" title={d}>
+                            {d}
+                          </motion.p>
+                        ))}
+                      </div>
+                    </li>
+                  ))}
+                </ol>
               </section>
 
               {note.result && (
@@ -133,4 +151,22 @@ export function NoteDrawer({ note, onClose }: { note: Note | null; onClose: () =
       )}
     </AnimatePresence>
   );
+}
+
+function StageDot({ status }: { status: StageStatus }) {
+  if (status === 'done')
+    return (
+      <span className="relative mt-0.5 flex size-[19px] shrink-0 items-center justify-center rounded-full bg-zinc-900 text-white">
+        <Check className="size-3" strokeWidth={3} />
+      </span>
+    );
+  if (status === 'current')
+    return (
+      <span className="relative mt-0.5 flex size-[19px] shrink-0 items-center justify-center">
+        <span className="absolute inline-flex size-full animate-ping rounded-full bg-sky-400 opacity-40" />
+        <span className="relative size-[19px] rounded-full border-[5px] border-sky-500 bg-white" />
+      </span>
+    );
+  if (status === 'failed') return <span className="relative mt-0.5 size-[19px] shrink-0 rounded-full bg-rose-500" />;
+  return <span className="relative mt-0.5 size-[19px] shrink-0 rounded-full border-2 border-zinc-300 bg-white" />;
 }
