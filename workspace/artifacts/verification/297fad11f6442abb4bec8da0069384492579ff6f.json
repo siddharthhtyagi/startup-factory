@@ -1,0 +1,8 @@
+{
+  "sha": "297fad11f6442abb4bec8da0069384492579ff6f",
+  "command": "npx vitest run tests/acceptance && cd demo-product && npm test",
+  "exitCode": 0,
+  "output": "\n RUN  v5.1.2 /vercel/startup-factory\n\n ✓ tests/acceptance/filter.test.ts (3 tests) 9ms\n\n Test Files  1 passed (1)\n      Tests  3 passed (3)\n   Start at  21:35:51\n   Duration  235ms (transform 69%, import 16%, tests 10%, worker 6%)\n\n\n> demo-product@0.1.0 test\n> node --test \"src/**/*.test.ts\"\n\n✔ listIncidents sorts newest first (17.515961ms)\n✔ markReviewed does not mutate input (0.350544ms)\n✔ markReviewed rejects unknown id (0.449717ms)\n✔ renderIncidents shows review state (0.406273ms)\n✔ filterIncidents returns unreviewed incidents in input order (1.180428ms)\n✔ filterIncidents returns reviewed incidents in input order (0.236179ms)\n✔ filterIncidents does not mutate input (0.502271ms)\n✔ filterIncidents handles empty input and no matches (0.241045ms)\nℹ tests 8\nℹ suites 0\nℹ pass 8\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 160.608564\n",
+  "timestamp": "2026-12-13T21:35:52.250Z",
+  "branch": "sf/engineer-filter-1"
+}

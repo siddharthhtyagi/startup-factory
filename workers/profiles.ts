@@ -8,6 +8,7 @@ import { resolve } from 'node:path';
 import { z } from 'zod';
 import { extractJson, type Ask } from './droid';
 import * as store from './store';
+import { engineer, verifier } from './build';
 
 // context: what the other team already learned about the same idea. this is how the two teams stay in sync
 export type Job = {
@@ -236,5 +237,5 @@ Shape: {"answer": string, "sources": string[]}`,
   },
 };
 
-// engineer-1 (#11) and verifier-1 (#12) plug in here
-export const WORKERS: Worker[] = [marketResearcher, productScanner, questionAnswerer, researcher, critic];
+// engineer-1 (#11) and verifier-1 (#12) live in ./build
+export const WORKERS: Worker[] = [marketResearcher, productScanner, questionAnswerer, researcher, critic, engineer, verifier];

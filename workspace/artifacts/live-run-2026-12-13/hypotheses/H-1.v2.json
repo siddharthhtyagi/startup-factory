@@ -1,0 +1,19 @@
+{
+  "id": "H-1",
+  "version": 2,
+  "claim": "Store-level and district-level users of the retail incident list cannot tell reviewed incidents from unreviewed ones. Because both kinds are shown together, users reread incidents they already handled, miss new ones (one example was a cooler alarm that went unseen for a day), or have to phone store managers to confirm review status. These users need the list to show clearly which incidents have not been reviewed yet. A competing explanation is that many incidents are false alarms (scale drift at power-up, repeated-void alerts that are normal returns), and some users mark incidents reviewed without reading them. For those users, sorting by review status alone would not solve the problem, and 'reviewed' may not mean an incident was actually checked. Test: in follow-up interviews or a review of usage logs, check whether users who report missing or rereading incidents are mainly struggling to find unreviewed items or mainly struggling with false alarms. Also check whether 'reviewed' marks match incidents that were actually read.",
+  "segment": "Retail store managers, shift leads, and district managers who triage the incident list. Loss prevention staff appear only in the contradicting evidence.",
+  "supportingEvidenceIds": [
+    "E-A1",
+    "E-A2",
+    "E-A3",
+    "E-A4"
+  ],
+  "contradictingEvidenceIds": [
+    "E-B1",
+    "E-B2",
+    "E-B3"
+  ],
+  "status": "SUPPORTED",
+  "author": "researcher-1"
+}
