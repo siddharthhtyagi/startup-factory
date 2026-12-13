@@ -27,12 +27,16 @@ export const askDroid: Ask = async (prompt, opts = {}) => {
   }
 };
 
-// one short line per tool call, so the founder can follow along
-function describeTool(name: string, input: unknown) {
-  const i = (input ?? {}) as Record<string, unknown>;
-  const arg = i.query ?? i.url ?? i.file_path ?? i.path ?? i.pattern ?? i.command ?? '';
-  const label: Record<string, string> = { WebSearch: 'Searching the web', FetchUrl: 'Reading', Read: 'Reading file', LS: 'Listing folder', Grep: 'Searching code', Glob: 'Finding files' };
-  return `${label[name] ?? name}${arg ? `: ${String(arg).slice(0, 120)}` : ''}`;
+// one short line per tool call, so the founder can follow along.
+// some models call tools through a Script tool, so look inside its input for the real call
+const LABEL: Record<string, string> = { WebSearch: 'Searching the web', FetchUrl: 'Reading', Read: 'Reading file', LS: 'Listing folder', Grep: 'Searching code', Glob: 'Finding files' };
+export function describeTool(name: string, input: unknown) {
+  const raw = JSON.stringify(input ?? {});
+  const inner = raw.match(/\b(WebSearch|FetchUrl|Read|LS|Grep|Glob)\b/)?.[1];
+  const tool = name === 'Script' && inner ? inner : name;
+  const arg = raw.match(/\\?"(?:query|url|file_path|path|pattern)\\?"\s*:\s*\\?"([^"\\]{3,160})/)?.[1] ?? raw.match(/https?:\/\/[^\s"'\\]+/)?.[0];
+  if (tool === 'Script' && !arg) return 'Running a research script';
+  return `${LABEL[tool] ?? tool}${arg ? `: ${arg.slice(0, 120)}` : ''}`;
 }
 
 // models sometimes wrap json in prose or a code fence

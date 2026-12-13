@@ -8,11 +8,12 @@ import {
   type AuthorizationRef,
   type Profile,
 } from '../domain/schemas';
+import { getTarget, type Target } from '../target';
+import type { VerificationReport } from '../verification/verdict';
 import type { Action, CreateTask } from './actions';
 
 export const MAX_ATTEMPTS = 3;
 export const MAX_DEPTH = 3; // agent-proposed task chains deeper than this are refused
-export const ALLOWED_PREFIX = 'demo-product/';
 
 /** Critic never reviews its own output. */
 export function pickCritic(author: Profile): Profile {
@@ -111,7 +112,7 @@ export function engineeringTask(issue: EngineeringIssue, knowledgeRevision: stri
       domain: 'engineering',
       taskType: issue.type === 'FEATURE' ? 'FEATURE' : 'BUG',
       capability: 'engineering',
-      knowledgePaths: ['demo-product/'],
+      knowledgePaths: [getTarget().product_path],
       knowledgeRevision,
       authorizationRef: issue.authorizedBy,
       attempt: issue.attempt,
@@ -160,11 +161,11 @@ export function onCritique(input: {
 }
 
 // ---------- engineering -> verify ----------
-/** Every changed path must sit under demo-product/ (no tests/, no traversal). */
-export function outOfScopePaths(changedPaths: string[]): string[] {
+/** Every changed path must sit under the target's product_path (no tests/, no traversal). */
+export function outOfScopePaths(changedPaths: string[], target: Target = getTarget()): string[] {
   return changedPaths.filter((p) => {
     const norm = p.replace(/^\.\//, '');
-    return !norm.startsWith(ALLOWED_PREFIX) || norm.split('/').includes('..');
+    return !norm.startsWith(target.product_path) || norm.split('/').includes('..');
   });
 }
 
@@ -188,7 +189,7 @@ export function onEngineeringResult(input: { issue: EngineeringIssue; sha: strin
         domain: 'verification',
         taskType: 'VERIFY',
         capability: 'verification',
-        knowledgePaths: ['tests/acceptance/'],
+        knowledgePaths: [getTarget().acceptance_path],
         knowledgeRevision: input.sha,
         authorizationRef: issue.authorizedBy,
         attempt: issue.attempt,
@@ -226,17 +227,39 @@ export function authorizationFreshness(issue: EngineeringIssue, hypotheses: Hypo
   return { fresh: true };
 }
 
-export function onVerification(input: { issue: EngineeringIssue; result: VerificationResult; hypotheses: Hypothesis[]; knowledgeRevision: string }): Action[] {
+/**
+ * `verdict` is the code-computed report from lib/verification/verdict.ts (#51). Without it only
+ * the exit code is checked. With it, FAILED retries and INCOMPLETE goes to the founder.
+ */
+export function onVerification(input: {
+  issue: EngineeringIssue;
+  result: VerificationResult;
+  verdict?: VerificationReport;
+  hypotheses: Hypothesis[];
+  knowledgeRevision: string;
+}): Action[] {
   const issue = EngineeringIssue.parse(input.issue);
   const r = VerificationResult.parse(input.result);
   if (r.sha !== issue.candidateSha) return [{ kind: 'reject', subject: issue.id, reason: `result for ${r.sha} does not match candidate ${issue.candidateSha}` }];
-  if (r.exitCode !== 0) return retryOrDeadLetter(issue, `verification failed (exit ${r.exitCode})`, input.knowledgeRevision);
+  const v = input.verdict;
+  if (v && (v.sha !== r.sha || v.exitCode !== r.exitCode)) return [{ kind: 'reject', subject: issue.id, reason: `verdict for ${v.sha} does not match result for ${r.sha}` }];
+  if (r.exitCode !== 0 || v?.overall === 'FAILED') {
+    const why = v?.reasons.length ? v.reasons.join('; ') : `exit ${r.exitCode}`;
+    return retryOrDeadLetter(issue, `verification failed (${why})`, input.knowledgeRevision);
+  }
 
   const f = authorizationFreshness(issue, input.hypotheses);
   if (!f.fresh) {
     return [
       { kind: 'upsertIssue', issue: EngineeringIssue.parse({ ...issue, status: 'BLOCKED', blockedReason: f.reason, blockedFrom: 'AWAITING_APPROVAL' }) },
       { kind: 'decisionRequest', id: `stale:${issue.id}:${r.sha}`, text: `${issue.id} passed tests but ${f.reason}. Re-authorize or reject?`, subject: { issueId: issue.id, hypothesisId: issue.authorizedBy?.hypothesisId } },
+    ];
+  }
+  if (v?.overall === 'INCOMPLETE') {
+    const reason = `verification incomplete: ${v.reasons.join('; ')}`;
+    return [
+      { kind: 'upsertIssue', issue: EngineeringIssue.parse({ ...issue, status: 'BLOCKED', blockedReason: reason, blockedFrom: 'AWAITING_APPROVAL' }) },
+      { kind: 'decisionRequest', id: `incomplete:${issue.id}:${r.sha}`, text: `${issue.id} passed tests but ${reason}. Approve anyway or reject?`, subject: { issueId: issue.id } },
     ];
   }
   return [{ kind: 'upsertIssue', issue: EngineeringIssue.parse({ ...issue, status: 'AWAITING_APPROVAL' }) }];

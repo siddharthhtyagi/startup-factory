@@ -1,6 +1,6 @@
 /**
  * #11 Engineering step. The coordinator (trusted) owns git: it makes a disposable worktree on
- * `sf/<taskId>`, lets an agent edit files in `<worktree>/demo-product`, then commits, checks
+ * `sf/<taskId>`, lets an agent edit files in `<worktree>/<product_path>`, then commits, checks
  * the diff's scope, and pushes. The agent never commits or pushes, and never sees a GitHub
  * token: the Factory runner gets an environment holding only FACTORY_API_KEY (plus PATH/HOME).
  */
@@ -8,13 +8,13 @@ import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { outOfScopePaths } from '../coordinator/rules';
+import { getTarget, productDir } from '../target';
 import { factoryEnv } from './factory-env';
 import { git } from './git';
 
-export const AGENT_DIR = 'demo-product';
 const COMMITTER = ['-c', 'user.name=engineer-1', '-c', 'user.email=engineer-1@startup-factory.invalid'];
 
-/** Edits files under `cwd` (= <worktree>/demo-product). Must not commit. */
+/** Edits files under `cwd` (= <worktree>/<product_path>). Must not commit. */
 export type Agent = (cwd: string, prompt: string) => Promise<void>;
 
 export type EngineeringResult =
@@ -71,7 +71,7 @@ export async function runEngineering(opts: {
     return { ok: false, branch: wt.branch, reason, changedPaths };
   };
   try {
-    await agent(join(wt.dir, AGENT_DIR), prompt);
+    await agent(join(wt.dir, productDir(getTarget())), prompt);
 
     // Trusted commit. Anything the agent left anywhere in the worktree is included, so it is
     // seen by the scope check rather than silently dropped.
@@ -81,7 +81,7 @@ export async function runEngineering(opts: {
 
     const changedPaths = git(wt.dir, ['diff', '--name-only', wt.baseSha, 'HEAD']).split('\n').filter(Boolean);
     const bad = outOfScopePaths(changedPaths);
-    if (bad.length) return reject(`out of scope: ${bad.join(', ')} (only ${AGENT_DIR}/ may change)`, changedPaths);
+    if (bad.length) return reject(`out of scope: ${bad.join(', ')} (only ${getTarget().product_path} may change)`, changedPaths);
 
     const sha = git(wt.dir, ['rev-parse', 'HEAD']);
     if (push) git(wt.dir, ['push', '-q', remote, `${wt.branch}:refs/heads/${wt.branch}`]);

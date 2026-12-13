@@ -1,5 +1,5 @@
-// steps a worker posted on one task, for the sticky note drawer
-import { readSteps } from '@/lib/dashboard/board-read';
+// one sticky note: GET its steps, POST what the founder decided about it
+import { readSteps, sfBoard } from '@/lib/dashboard/board-read';
 
 export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> }) {
   const { id } = await ctx.params;
@@ -7,5 +7,29 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
     return Response.json({ steps: await readSteps(id) });
   } catch (error) {
     return Response.json({ steps: [], error: error instanceof Error ? error.message : String(error) }, { status: 502 });
+  }
+}
+
+type Action = 'retry' | 'approve' | 'reject' | 'unblock' | 'drop';
+
+export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
+  const { id } = await ctx.params;
+  const { action, note } = (await req.json().catch(() => ({}))) as { action?: Action; note?: string };
+  const founder = sfBoard().as('founder');
+  const why = (note ?? '').trim().slice(0, 500);
+  try {
+    // the note goes on the thread first, so the agent reads it when it picks the task back up
+    if (why && action !== 'drop') await founder.reply(id, `Founder: ${why}`);
+    if (action === 'retry') await founder.tasks.reopen(id); // failed task goes back to Up next
+    else if (action === 'unblock') await founder.tasks.unblock(id); // back to Up next, with the founder's note
+    else if (action === 'drop') await founder.tasks.cancel(id, why || 'dropped by the founder');
+    else if (action === 'approve' || action === 'reject') {
+      // a decision is a task too: the founder claims it and completes it with the answer
+      const claim = await founder.tasks.claim(id, { lease: 60 });
+      await claim.complete(`${action === 'approve' ? 'Approved' : 'Rejected'} by the founder${why ? `: ${why}` : ''}`.slice(0, 1000));
+    } else return Response.json({ error: 'unknown action' }, { status: 400 });
+    return Response.json({ ok: true });
+  } catch (error) {
+    return Response.json({ error: error instanceof Error ? error.message : String(error) }, { status: 502 });
   }
 }

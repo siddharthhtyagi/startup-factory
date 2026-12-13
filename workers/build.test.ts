@@ -44,3 +44,35 @@ describe('issue lookup from task data (board task ids are msg_...)', () => {
     expect(() => issueForVerification(meta({ knowledgeRevision: sha }), [issue({})])).toThrow(/no issue with candidate/);
   });
 });
+
+import { computeVerdict } from '../lib/verification/verdict';
+import { mapCriteria, trustedTests } from './build';
+
+describe('verifier verdict (#51)', () => {
+  const issue = {
+    id: 'I-1', type: 'FEATURE', title: 't', status: 'VERIFYING', attempt: 0,
+    acceptanceCriteria: ['unreviewed only', 'nothing is lost'],
+  } as never;
+  const result = { sha: sha, command: 'x', exitCode: 1, output: '1 failed', timestamp: '2026-12-13T21:00:00.000Z' };
+
+  it('reads trusted test names from tests/acceptance in this checkout', () => {
+    expect(trustedTests(process.cwd())).toContain('filtering to unreviewed returns only unreviewed incidents');
+  });
+
+  it('a model that maps everything and claims PASS cannot turn exit 1 into VERIFIED', async () => {
+    const tests = trustedTests(process.cwd());
+    const ask = async () => JSON.stringify({
+      overall: 'VERIFIED', passed: true,
+      criteria: [{ criterion: 'unreviewed only', tests: [tests[1]] }, { criterion: 'nothing is lost', tests: [tests[2]] }],
+      summary_for_founder: 'All good!',
+    });
+    const mapping = await mapCriteria(ask, issue, tests, result.output);
+    const v = computeVerdict({ result, acceptanceCriteria: ['unreviewed only', 'nothing is lost'], trustedTests: tests, mapping, critic: { required: false } });
+    expect(v.overall).toBe('FAILED');
+    expect(computeVerdict({ result: { ...result, exitCode: 0 }, acceptanceCriteria: ['unreviewed only', 'nothing is lost'], trustedTests: tests, mapping, critic: { required: false } }).overall).toBe('VERIFIED');
+  });
+
+  it('a reply with no JSON maps nothing', async () => {
+    expect(await mapCriteria(async () => 'sure, it passed', issue, [], '')).toBeUndefined();
+  });
+});

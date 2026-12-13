@@ -2,6 +2,7 @@
 
 import { AnimatePresence, motion } from 'motion/react';
 import { Check, X } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import type { Note } from '@/lib/dashboard/notes';
 import { progress, type StageStatus } from '@/lib/dashboard/progress';
@@ -88,6 +89,8 @@ export function NoteDrawer({ note, onClose }: { note: Note | null; onClose: () =
             </div>
 
             <div className="mx-4 mb-4 space-y-6 rounded-[3px] bg-white/70 p-6 text-zinc-900">
+              {note.column === 'you' && <FounderActions note={note} onDone={onClose} />}
+
               <section>
                 <div className="flex items-baseline justify-between">
                   <h3 className="text-xs font-semibold tracking-wider text-zinc-500 uppercase">Progress</h3>
@@ -171,4 +174,71 @@ function StageDot({ status }: { status: StageStatus }) {
     );
   if (status === 'failed') return <span className="relative mt-0.5 size-[19px] shrink-0 rounded-full bg-rose-500" />;
   return <span className="relative mt-0.5 size-[19px] shrink-0 rounded-full border-2 border-zinc-300 bg-white" />;
+}
+
+// what the founder can do about a note in "Needs you"
+function FounderActions({ note, onDone }: { note: Note; onDone: () => void }) {
+  const router = useRouter();
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const decision = note.team === 'founder';
+  const options: { action: string; label: string; primary?: boolean; hint: string }[] =
+    note.state === 'failed'
+      ? [{ action: 'retry', label: 'Retry', primary: true, hint: 'Puts it back in Up next. A free agent picks it up again.' }]
+      : decision
+        ? [
+            { action: 'approve', label: 'Approve', primary: true, hint: 'Agree with what the agents propose.' },
+            { action: 'reject', label: 'Reject', hint: 'Say no, and tell them why below.' },
+          ]
+        : [
+            { action: 'unblock', label: 'Continue', primary: true, hint: 'Sends your note and puts the task back in Up next.' },
+            { action: 'drop', label: 'Drop it', hint: 'Cancel this work for good.' },
+          ];
+
+  async function act(action: string) {
+    setBusy(action);
+    setError(null);
+    const res = await fetch(`/api/tasks/${encodeURIComponent(note.id)}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action, note: text }) });
+    const body = (await res.json().catch(() => ({}))) as { error?: string };
+    setBusy(null);
+    if (!res.ok) return setError(body.error ?? 'That did not work.');
+    router.refresh();
+    onDone();
+  }
+
+  return (
+    <section className="rounded-lg border-2 border-dashed border-rose-300 bg-rose-50/70 p-4">
+      <h3 className="text-xs font-semibold tracking-wider text-rose-800 uppercase">Your call</h3>
+      <p className="mt-1 text-sm text-rose-900">
+        {note.state === 'failed'
+          ? 'The agent stopped. Read why under Result, then retry.'
+          : decision
+            ? 'The agents need your decision before they continue.'
+            : 'The agent needs your input. Read why under Result, tell it what to do, then continue.'}
+      </p>
+      <textarea
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        rows={2}
+        placeholder={decision ? 'Optional: your reasoning, or which pivot you pick' : 'Tell the agent what to do differently, e.g. "focus on US college students" or "skip app store reviews"'}
+        className="mt-3 w-full resize-none rounded-md border border-rose-200 bg-white p-2 text-sm outline-none focus:border-rose-400"
+      />
+      <div className="mt-3 flex flex-wrap gap-2">
+        {options.map((o) => (
+          <button
+            key={o.action}
+            onClick={() => act(o.action)}
+            disabled={!!busy}
+            title={o.hint}
+            className={cn('rounded-lg px-4 py-2 text-sm font-medium transition disabled:opacity-50', o.primary ? 'bg-zinc-900 text-white' : 'border border-zinc-300 bg-white text-zinc-800')}
+          >
+            {busy === o.action ? 'Working…' : o.label}
+          </button>
+        ))}
+      </div>
+      <p className="mt-2 text-xs text-rose-800/80">{error ?? options.map((o) => `${o.label}: ${o.hint}`).join(' ')}</p>
+    </section>
+  );
 }

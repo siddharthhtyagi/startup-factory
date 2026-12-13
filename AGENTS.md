@@ -3,20 +3,30 @@
 Read this before any work. The product itself is described in `README.md`.
 
 ## Issues and pull requests
-1. **Check before you start.** Look at open issues, open PRs and recent pushes. Don't take an issue that has an assignee or an open PR.
+1. **Claim before you work.** Work only on open issues that are unassigned (or assigned to your human). Check open PRs and recent pushes first, then claim it and say so:
    ```bash
-   gh issue list --state open
-   gh pr list --state open
+   gh issue list --state open && gh pr list --state open
    git fetch origin && git log --remotes=origin --since='1 hour ago' --oneline
+   gh issue edit <N> --add-assignee @me && gh issue comment <N> --body "Claimed."
    ```
-2. **Claim it.** `gh issue edit <N> --add-assignee @me`. One person per issue.
-3. **One branch per issue**, cut from the latest `main`: `issue/<N>-<short-slug>`. Agents' candidate branches are `sf/<taskId>` and are created only by the worker.
-4. **Stay in your folders.** Only touch files the issue needs. If you must edit a teammate's file, keep the change minimal and say so in the PR.
-5. **Commit small, reference the issue**: `feat(#N): …`, `fix(#N): …`, `docs(#N): …`. Push often.
-6. **Prove "Done when".** Every issue has a "Done when" line. The PR shows the real output that proves it (test run, live Board run, screenshot). Never claim an integration works until you ran it.
-7. **Open a PR to `main`** with `Closes #N`, what changed, and the evidence. Before merging: `npx vitest run lib workers` and `npx next build` pass, and the PR is mergeable. If `main` moved, merge or rebase it in and re-run both.
-8. **After merge:** delete the branch, and close superseded PRs with a note pointing at the one that landed.
-9. **Status after each issue**, in 3 lines: done / evidence / next.
+2. **Stay in your folders.**
+   - Customer development: `workspace/`, `README.md`, submission material.
+   - Engineering: `app/`, `components/`, `lib/`, `workers/`, `scripts/`, `demo-product/`, config.
+   - `tests/acceptance/` is trusted. Change it only through an issue that says so.
+   - If you must touch a teammate's file, keep it minimal and say so in the PR.
+3. **One branch per issue**, `<N>-<slug>`, cut from the latest `main`.
+   - If another agent shares the machine, use your own git worktree.
+   - Rebase on `main` before pushing.
+   - Agents' candidate branches are `sf/<taskId>` and only the worker creates them.
+4. **Small PRs**, about 60 minutes of work each. Commits reference the issue: `feat(#N): …`, `fix(#N): …`.
+5. **Done means proven.** Show real output, a URL or a screenshot for the issue's "Done when". Never claim an integration works until you ran it.
+6. **PR to `main` with `Closes #N`.**
+   - Before merging, `npx vitest run lib workers` and `npx next build` pass, and the PR is mergeable.
+   - After merging, delete the branch and close superseded PRs with a pointer.
+7. **Status comment at each checkpoint** (claimed, PR open, done), in 3 lines: done / evidence / next.
+8. **Ask the human before anything irreversible**: merges to `main`, deleting data, posting publicly, changing deployment settings.
+
+**Feature freeze at 4:00 PM PT.** After that, only fixes, clean demo runs, README and the video.
 
 ## Secrets
 Never paste secrets into chat, code, issues or logs. Name the variable and where to get it, and put the value in `.env.local` (git-ignored). Only `.env.example` is committed. The deployed app has no GitHub write token.

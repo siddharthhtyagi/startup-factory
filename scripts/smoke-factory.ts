@@ -1,14 +1,16 @@
-// #4 Factory smoke test: one Droid session on demo-product/, print assistant text.
+// #4 Factory smoke test: one Droid session on the target's product_path, print assistant text.
 // Auth: FACTORY_API_KEY in .env.local. Run: npm run smoke:factory
 import { resolve } from 'node:path';
 import { DroidMessageType, createSession } from '@factory/droid-sdk/node';
+import { getTarget } from '../lib/target';
 
 if (!process.env.FACTORY_API_KEY?.trim()) {
   console.error('FAIL: FACTORY_API_KEY is not set (put it in .env.local)');
   process.exit(1);
 }
 
-const cwd = resolve(import.meta.dirname, '..', 'demo-product');
+const root = resolve(import.meta.dirname, '..');
+const cwd = resolve(root, getTarget(root).product_path);
 console.log('droid session cwd:', cwd);
 const session = await createSession({ cwd });
 

@@ -1,7 +1,11 @@
 // the checklist each kind of task goes through. workers report "#n" when they reach stage n,
 // and the sticky note drawer shows what is done and what is left
 export const STAGES: Record<string, string[]> = {
-  'market-research': ['Picked up', 'Read what product dev knows', 'Search competitors, reviews and social posts', 'Decide if the problem is real', 'Save evidence and hand off'],
+  'competitor-research': ['Picked up', 'Read what the teams know', 'Find competitors and read their reviews', 'Pull out complaints as evidence', 'Save evidence'],
+  'social-research': ['Picked up', 'Read what the teams know', 'Search Reddit, forums and social media', 'Judge the consensus', 'Save evidence'],
+  'risk-research': ['Picked up', 'Read what the teams know', 'Look for reasons it fails', 'Rank the risks', 'Save evidence'],
+  'market-research': ['Picked up', 'Read all research from both teams', 'Weigh the evidence like an investor', 'Decide if the problem is real', 'Hand off needs to test'],
+  'product-strategy': ['Picked up', 'Read what customer dev knows', 'Sketch product bets', 'Find the riskiest assumptions', 'Send them to customer dev'],
   'product-scan': ['Picked up', 'Read what customer dev knows', 'Read the code', 'Plan the first version', 'Send questions to customer dev'],
   'customer-question': ['Picked up', 'Read what both teams know', 'Research the answer', 'Reply to product dev'],
   'customer-research': ['Picked up', 'Read the evidence', 'Write the hypothesis and a feature', 'Hand to the critic'],

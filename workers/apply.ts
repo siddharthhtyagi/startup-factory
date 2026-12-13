@@ -3,7 +3,9 @@ import { block, type Board } from '@vercel/board';
 import type { Action, CreateTask } from '../lib/coordinator/actions';
 import { registerSfTaskSchema, SF_TASK_ID } from '../lib/domain/sf-task-schema';
 import { SfTaskMeta } from '../lib/domain/schemas';
-import { saveIssue } from './store';
+import { onMerged } from '../lib/coordinator/merge';
+import { mergeIntoIntegration } from '../lib/engineering/merge-git';
+import { issues, saveIssue } from './store';
 
 export type Handle = ReturnType<Board['as']>;
 
@@ -29,12 +31,16 @@ export function readMeta(text: string): SfTaskMeta {
   return SfTaskMeta.parse(JSON.parse(found[1]));
 }
 
+// Board ids are idempotency keys. Scope them by idea, so H-1 of one idea never collides with
+// H-1 of another (or with an earlier run on the same board) (#39)
+export const scopedId = (id: string, ref?: string) => (ref && !id.startsWith(`${ref}:`) ? `${ref}:${id}` : id);
+
 // ref ties every follow-up task to the founder's idea, so the board can group them
 export async function createTask(sf: Handle, a: Omit<CreateTask, 'kind'>, ref?: string) {
   const meta = SfTaskMeta.parse(a.meta);
   const tag = ref && !/^REF: /m.test(a.text) ? `\n\nREF: ${ref}` : '';
   const { task } = await sf.tasks.create(a.channel, {
-    id: a.id,
+    id: scopedId(a.id, ref),
     text: `${a.text}${tag}\n\n${fence(meta)}`,
     labels: a.labels,
     ...(a.needs && { needs: a.needs }),
@@ -50,7 +56,14 @@ export async function apply(sf: Handle, actions: Action[], ref?: string) {
     else if (a.kind === 'unblockTask') await sf.tasks.unblock(a.taskId);
     else if (a.kind === 'cancelTask') await sf.tasks.cancel(a.taskId, a.reason);
     else if (a.kind === 'decisionRequest')
-      await sf.tasks.create('decisions', { id: a.id, text: ref ? `${a.text}\n\nREF: ${ref}` : a.text, labels: { step: 'decision', capability: 'founder' } });
-    else console.log(`rejected ${a.subject}: ${a.reason}`);
+      await sf.tasks.create('decisions', { id: scopedId(a.id, ref), text: ref ? `${a.text}\n\nREF: ${ref}` : a.text, labels: { step: 'decision', capability: 'founder' } });
+    else if (a.kind === 'mergeCandidate') {
+      // the gate already passed (lib/coordinator/merge.ts); this only performs the merge
+      const issue = issues().find((i) => i.id === a.issueId && i.candidateSha === a.sha);
+      if (!issue) throw new Error(`merge: no issue ${a.issueId} with candidate ${a.sha}`);
+      const { mergeSha } = mergeIntoIntegration({ repoRoot: process.cwd(), sha: a.sha, into: a.into, message: `sf: merge ${issue.id} (${a.sha.slice(0, 7)}) into ${a.into}\n\n${a.gates.map((g) => `${g.gate}: ${g.reason}`).join('\n')}` });
+      for (const next of onMerged({ issue, mergeSha, into: a.into })) if (next.kind === 'upsertIssue') saveIssue(next.issue);
+      console.log(`merged ${issue.id} ${a.sha.slice(0, 7)} into ${a.into} as ${mergeSha.slice(0, 7)}`);
+    } else console.log(`rejected ${a.subject}: ${a.reason}`);
   }
 }
