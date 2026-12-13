@@ -14,7 +14,9 @@ const WORKER: Record<string, string> = {
 
 export async function readBoard(): Promise<BoardTask[]> {
   const b = board({ name: process.env.BOARD_NAME || 'startup-factory' });
-  const pages = await Promise.all(CHANNELS.map((channel) => b.threads({ channel, limit: 100 }).catch(() => ({ threads: [] }))));
+  const pages = await Promise.all(CHANNELS.map((channel) => b.threads({ channel, limit: 50 }).catch((e: unknown) => {
+        throw new Error(`#${channel}: ${e instanceof Error ? e.message : String(e)}`);
+      })));
   return pages.flatMap((page, i) =>
     page.threads
       .map(({ message: m }) => m)
