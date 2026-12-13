@@ -2,6 +2,7 @@
 import { onCritique, onHypothesisGenerated } from '../lib/coordinator/rules';
 import type { Action } from '../lib/coordinator/actions';
 import { onHypothesisSuperseded } from '../lib/coordinator/stale';
+import { onStrategy, strategyTasks } from '../lib/coordinator/strategy';
 import { focusOf, ideaOf, refOf, RESEARCH, onMarketResearch, onProductScan } from '../lib/coordinator/ideas';
 import { Critique, Hypothesis, type Channel, type SfTaskMeta } from '../lib/domain/schemas';
 import { resolve } from 'node:path';
@@ -120,6 +121,7 @@ ${evidenceBlock([...h.supportingEvidenceIds, ...h.contradictingEvidenceIds])}`);
       knowledgeRevision: meta.knowledgeRevision,
     });
     actions.push(...onHypothesisSuperseded({ newer: judged, issues: store.issues(), openTaskIds: await openTaskIds() }));
+    actions.push(...strategyTasks(actions, meta.knowledgeRevision)); // #42 every stale block gets a strategy recommendation
     return { summary: `${verdict}: ${rationale}`, actions };
   },
 };
@@ -311,5 +313,41 @@ Shape: {"answer": string, "sources": string[]}`,
   },
 };
 
+// #42 strategist-1: when a hypothesis is superseded, recommend how the founder should respond.
+// advice only. onStrategy turns it into a founder decision and nothing else
+const strategist: Worker = {
+  name: 'strategist-1',
+  channel: 'customer-development',
+  capability: 'strategy',
+  async run({ taskId, text, ask, context, stage }) {
+    stage(1);
+    const hypothesisId = text.match(/^HYPOTHESIS: (\S+)/m)?.[1];
+    if (!hypothesisId) throw new Error('strategy task names no hypothesis');
+    const versions = store.hypotheses().filter((h) => h.id === hypothesisId).sort((a, b) => a.version - b.version);
+    const issues = store.issues().filter((i) => i.authorizedBy?.hypothesisId === hypothesisId);
+    const reply = await ask(`You are the startup's strategist. ${GUARD}
+A hypothesis changed under work that was already built. Recommend how the founder should respond.
+PERSEVERE: the original bet still holds. INVESTIGATE: unclear, gather specific evidence first.
+ADJUST_ROADMAP: same customers, different next feature. PROPOSE_PIVOT: the core problem moved.
+Cite evidence ids on BOTH sides: what supports your recommendation and what argues against it.
+Shape: {"recommendation": "PERSEVERE"|"INVESTIGATE"|"ADJUST_ROADMAP"|"PROPOSE_PIVOT", "rationale": string, "supportingEvidenceIds": string[], "contradictingEvidenceIds": string[], "alternatives": string[], "affectedIssues": string[], "nextExperiment": string}
+
+Hypothesis versions:
+${versions.map((h) => `${h.id} v${h.version} [${h.status}]: ${h.claim}`).join('\n')}
+
+Work built on it:
+${issues.map((i) => `${i.id} [${i.status}] ${i.title}${i.blockedReason ? ` (${i.blockedReason})` : ''}`).join('\n') || 'none'}
+
+Evidence:
+${evidenceBlock(store.evidence().map((e) => e.id))}
+${context}`);
+    stage(2);
+    const rec = extractJson(reply) as Record<string, unknown>;
+    const actions = onStrategy({ taskId, hypothesisId, rec, knownEvidenceIds: store.evidence().map((e) => e.id) });
+    const ok = actions[0]?.kind === 'decisionRequest';
+    return { summary: ok ? `${rec.recommendation}: ${rec.rationale}` : `rejected: ${(actions[0] as { reason?: string }).reason}`, actions };
+  },
+};
+
 // engineer-1 (#11) and verifier-1 (#12) live in ./build
-export const WORKERS: Worker[] = [...researchWorkers, synthesizer, productScanner, productStrategist, questionAnswerer, researcher, critic, engineer, verifier];
+export const WORKERS: Worker[] = [...researchWorkers, synthesizer, productScanner, productStrategist, questionAnswerer, researcher, critic, strategist, engineer, verifier];
