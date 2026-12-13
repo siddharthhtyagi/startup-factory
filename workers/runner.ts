@@ -1,6 +1,7 @@
 // #9 worker runner. claims board tasks by capability, runs the matching profile, hands results to the coordinator
 // usage: npm run worker -- [profile ...] [--seed] [--watch]
 import { pathToFileURL } from 'node:url';
+import { boardName, demoTag } from '../lib/board-name';
 import { board, type Board } from '@vercel/board';
 import { apply, createTask, readMeta, setupSchema, type Handle } from './apply';
 import { askDroid, type Ask } from './droid';
@@ -15,7 +16,7 @@ export async function seed(sf: Handle) {
   const task = await createTask(sf, {
     id: `research:${revision.slice(0, 7)}:${Date.now()}`,
     channel: 'customer-development',
-    text: 'Generate a hypothesis from the customer evidence',
+    text: 'Generate a hypothesis from the customer evidence' + demoTag(),
     labels: { capability: 'customer-research', step: 'hypothesis' },
     meta: {
       domain: 'customer',
@@ -119,7 +120,7 @@ async function main() {
   const workers = names.length ? WORKERS.filter((w) => names.includes(w.name)) : WORKERS;
   if (!workers.length) throw new Error(`unknown profile. pick from: ${WORKERS.map((w) => w.name).join(', ')}`);
 
-  const b = board({ name: process.env.BOARD_NAME || 'startup-factory' });
+  const b = board({ name: boardName() });
   await setupSchema(b);
   if (args.includes('--seed')) await seed(b.as('researcher-1'));
   do await drain(b, workers, askDroid);

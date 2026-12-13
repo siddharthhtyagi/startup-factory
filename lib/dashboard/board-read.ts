@@ -1,12 +1,13 @@
 // reads the four startup-factory channels from the board. server only
 import { board } from '@vercel/board';
+import { boardName } from '../board-name';
 import type { BoardTask } from './notes';
 
 export const CHANNELS = ['customer-development', 'product-development', 'verification', 'decisions'] as const;
 
 const profileOf = (actor?: string | null) => (actor?.includes('+') ? actor.split('+').at(-1)! : null);
 
-export const sfBoard = () => board({ name: process.env.BOARD_NAME || 'startup-factory' });
+export const sfBoard = () => board({ name: boardName() });
 
 export async function readBoard(): Promise<BoardTask[]> {
   const b = sfBoard();

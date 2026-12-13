@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { boardView, cleanBody, type BoardTask } from './notes';
+import { boardView, cleanBody, humanError, toNote, type BoardTask } from './notes';
 
 const t = (p: Partial<BoardTask>): BoardTask => ({
   id: Math.random().toString(36), channel: 'customer-development', text: '', labels: {}, state: 'ready',
@@ -41,4 +41,25 @@ describe('boardView', () => {
 
 it('strips bookkeeping from the note body', () => {
   expect(cleanBody('Do it\n\nREF: x\nIDEA: y\n\n```json\n{}\n```')).toBe('Do it');
+});
+
+describe('#39 demo story', () => {
+  const base = { labels: {}, result: null, reason: null, blocked: null, claimedBy: null, createdBy: null, createdAt: '2026-12-13T23:00:00Z' };
+  it('shows the stale founder decision in the "you" column of its idea', () => {
+    const view = boardView(
+      [
+        { ...base, id: 'd', channel: 'decisions', state: 'ready', text: 'I-1 "Filter incidents" was authorized by H-1 v1, but new evidence made v2 REVISE (its candidate already passed tests). Approve to re-authorize at v2, or reject.\n\nREF: demo-incident-desk' },
+        { ...base, id: 'x', channel: 'decisions', state: 'ready', text: 'unrelated\n\nREF: other' },
+      ],
+      'demo-incident-desk',
+    );
+    expect(view.notes).toHaveLength(1);
+    expect(view.notes[0]).toMatchObject({ team: 'founder', column: 'you' });
+    expect(view.notes[0].title).toMatch(/authorized by H-1 v1, but new evidence made v2 REVISE/);
+  });
+
+  it('turns raw API errors into one plain sentence', () => {
+    expect(humanError('Invalid request: result should NOT be longer than 1000 characters')).toMatch(/too long for the Board/);
+    expect(toNote({ ...base, id: 'f', channel: 'customer-development', state: 'failed', reason: 'Invalid request: result should NOT be longer than 1000 characters', text: 'Critique' }).result).not.toMatch(/Invalid request/);
+  });
 });

@@ -1,0 +1,21 @@
+{
+  "id": "H-1",
+  "version": 2,
+  "claim": "Retail store staff miss real incidents, such as a cooler alarm, because recurring false-positive alerts bury them. The scale drift alarm at lane power-up and 'repeated void' alerts triggered by normal returns are two examples. Whether an incident has been reviewed is a secondary problem. Users need fewer false alarms raised in the first place, more than they need a view that hides reviewed incidents. Test: at stores that tried a 'hide reviewed' view, check what share of unreviewed incidents are false positives. Also check whether missed real incidents were buried under unreviewed false alerts or under reviewed ones.",
+  "segment": "Retail store managers, shift leads, and loss prevention staff who triage the incident list during shifts",
+  "supportingEvidenceIds": [
+    "E-B1",
+    "E-B2",
+    "E-B3",
+    "E-B4",
+    "E-B5"
+  ],
+  "contradictingEvidenceIds": [
+    "E-A1",
+    "E-A2",
+    "E-A3",
+    "E-A4"
+  ],
+  "status": "REVISE",
+  "author": "researcher-1"
+}

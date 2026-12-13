@@ -1,9 +1,10 @@
 // server side board writes for the website
 import { board } from '@vercel/board';
+import { boardName } from '../board-name';
 import type { CreateTask } from '../coordinator/actions';
 import { fence } from './task-text';
 
-export const sfBoard = () => board({ name: process.env.BOARD_NAME || 'startup-factory' });
+export const sfBoard = () => board({ name: boardName() });
 
 export async function postTasks(tasks: CreateTask[], as = 'orchestrator') {
   const sf = sfBoard().as(as);

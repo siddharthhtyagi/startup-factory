@@ -18,7 +18,8 @@
     "verify": "tsx --env-file-if-exists=.env.local scripts/run-verify.ts",
     "engineer": "tsx --env-file-if-exists=.env.local scripts/run-engineering.ts",
     "requeue": "tsx --env-file=.env.local scripts/requeue-engineering.ts",
-    "revise": "tsx --env-file=.env.local scripts/revise-hypothesis.ts"
+    "revise": "tsx --env-file=.env.local scripts/revise-hypothesis.ts",
+    "demo-check": "tsx --env-file=.env.local scripts/demo-check.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

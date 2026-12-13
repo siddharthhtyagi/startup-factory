@@ -1,7 +1,8 @@
 // prints what the dashboard sees on the board. run: npx tsx --env-file=.env.local scripts/board-check.ts
 import { board } from '@vercel/board';
+import { boardName, demoTag } from '../lib/board-name';
 
-const b = board({ name: process.env.BOARD_NAME || 'startup-factory' });
+const b = board({ name: boardName() });
 for (const channel of ['customer-development', 'product-development', 'verification', 'decisions']) {
   try {
     const { threads } = await b.threads({ channel, limit: 50 });

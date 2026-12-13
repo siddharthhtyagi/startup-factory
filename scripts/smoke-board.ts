@@ -1,8 +1,9 @@
 // #3 Board smoke test: create a task, claim it as researcher-1, complete it.
 // Auth: local `vercel login` session (no env var needed). Run: npm run smoke:board
 import { board } from '@vercel/board';
+import { boardName, demoTag } from '../lib/board-name';
 
-const sf = board({ name: 'startup-factory' }).as('researcher-1');
+const sf = board({ name: boardName() }).as('researcher-1');
 const stamp = new Date().toISOString();
 
 const { task } = await sf.tasks.create('customer-development', {
