@@ -23,7 +23,8 @@ export type Job = {
   openTaskIds: () => Promise<Record<string, string[]>>;
 };
 // replies are posted on other threads, so one team can answer the other
-export type Outcome = { summary: string; actions: Action[]; replies?: { to: string; text: string }[] };
+// state: app-level `state` label for the task (#45), e.g. merged or merge_refused_stale
+export type Outcome = { summary: string; actions: Action[]; replies?: { to: string; text: string }[]; state?: string };
 export type Worker = {
   name: Profile;
   channel: Channel;

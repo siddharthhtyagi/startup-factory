@@ -89,8 +89,9 @@ export async function runOne(b: Board, worker: Worker, ask: Ask): Promise<boolea
     const context = await teamContext(sf, claim.task.text, claim.task.id);
     stage(1);
     const ref = claim.task.text.match(REF)?.[1];
-    const { summary, actions, replies } = await worker.run({ taskId: claim.task.id, text: claim.task.text, meta, ask, context, step, stage, openTaskIds: () => openTaskIds(sf) });
+    const { summary, actions, replies, state } = await worker.run({ taskId: claim.task.id, text: claim.task.text, meta, ask, context, step, stage, openTaskIds: () => openTaskIds(sf) });
     await apply(sf, actions, ref);
+    if (state) await sf.label(claim.task.id, { set: { state } }).catch((e) => console.warn('state label failed', e.message));
     stage(stages.length - 1);
     for (const r of replies ?? []) await sf.reply(r.to, r.text.slice(0, 4000)).catch((e) => console.warn('reply failed', e.message));
     await claim.complete(summary.slice(0, 1000)); // board limit

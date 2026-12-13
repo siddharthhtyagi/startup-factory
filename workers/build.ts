@@ -3,6 +3,7 @@
 import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { onMergeCheck } from '../lib/coordinator/merge';
 import { onEngineeringResult, onVerification } from '../lib/coordinator/rules';
 import type { EngineeringIssue, SfTaskMeta } from '../lib/domain/schemas';
 import { runEngineering } from '../lib/engineering/engineer';
@@ -118,6 +119,15 @@ export const verifier: Worker = {
     });
     writeReport(repoRoot(), { ...result, branch, verdict });
     const actions = onVerification({ issue, result, verdict, hypotheses: store.hypotheses(), knowledgeRevision: meta.knowledgeRevision });
-    return { summary: verificationSummary(result, verdict), actions };
+    let summary = verificationSummary(result, verdict);
+
+    // #45: a verified, fresh candidate goes straight to the deterministic merge gate
+    const approved = actions.find((a) => a.kind === 'upsertIssue' && a.issue.status === 'AWAITING_APPROVAL');
+    if (approved?.kind !== 'upsertIssue') return { summary, actions };
+    git('fetch', '-q', 'origin', 'main', `refs/heads/${branch}`);
+    const changedPaths = git('diff', '--name-only', git('merge-base', 'origin/main', sha), sha).split('\n').filter(Boolean);
+    const merge = onMergeCheck({ issue: approved.issue, hypotheses: store.hypotheses(), verdict, critic: { required: false }, changedPaths });
+    summary += `\n\nmerge gate → ${merge.state}\n${merge.gates.map((g) => `${g.ok ? '✓' : '✗'} ${g.gate}: ${g.reason}`).join('\n')}`;
+    return { summary, actions: [...actions, ...merge.actions], state: merge.state };
   },
 };

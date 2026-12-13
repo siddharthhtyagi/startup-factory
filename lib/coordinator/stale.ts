@@ -7,7 +7,7 @@ import { latestById } from './rules';
 
 const INVALIDATING = new Set(['CONTRADICTED', 'REVISE']);
 /** Already finished or already parked: nothing to block. */
-const SETTLED = new Set<IssueStatus>(['REJECTED', 'DEAD_LETTER', 'APPROVED', 'BLOCKED']);
+const SETTLED = new Set<IssueStatus>(['REJECTED', 'DEAD_LETTER', 'APPROVED', 'BLOCKED', 'MERGED']);
 
 export function staleReason(hypothesisId: string, oldVersion: number, newVersion: number) {
   return `authorization stale: ${hypothesisId} v${oldVersion} superseded by v${newVersion}`;
