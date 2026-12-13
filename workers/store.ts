@@ -42,6 +42,19 @@ export function evidence(): Evidence[] {
   return paths.map((f) => parseEvidence(readFileSync(f, 'utf8')));
 }
 
+export function saveEvidence(e: Evidence) {
+  const clean = Evidence.parse(e);
+  const front = ['id', 'source', 'segment', 'collected', 'synthetic'].map((k) => `${k}: ${String(clean[k as keyof Evidence]).replace(/\n/g, ' ')}`).join('\n');
+  mkdirSync(join(root(), EVIDENCE), { recursive: true });
+  writeFileSync(join(root(), EVIDENCE, `${clean.id}.md`), `---\n${front}\n---\n${clean.text}\n`);
+}
+
+export const evidenceById = (ids: string[]) => {
+  const all = evidence();
+  const picked = all.filter((e) => ids.includes(e.id));
+  return picked.length ? picked : all;
+};
+
 export function featureProposal(): { id: string; title: string; acceptanceCriteria: string[]; depth: number } {
   return { ...load('workers/fixtures/feature.json'), depth: 1 };
 }

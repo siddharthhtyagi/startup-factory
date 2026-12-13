@@ -1,6 +1,9 @@
 import { Suspense } from 'react';
 import { connection } from 'next/server';
+import { Feed } from '@/components/dashboard/feed';
+import { IdeaChat } from '@/components/dashboard/idea-chat';
 import { TraceCard } from '@/components/dashboard/trace-card';
+import { latestIdea } from '@/lib/dashboard/feed';
 import { readBoard } from '@/lib/dashboard/board-read';
 import { buildTraces, openDecisions, title, type BoardTask } from '@/lib/dashboard/trace';
 
@@ -26,6 +29,7 @@ async function Dashboard() {
   const { tasks, error } = await load();
   const traces = buildTraces(tasks);
   const decisions = openDecisions(tasks);
+  const feed = latestIdea(tasks);
   const supported = traces.filter((t) => t.verdict === 'SUPPORTED').length;
   const held = traces.filter((t) => t.status === 'HELD').length;
   const blocked = traces.filter((t) => t.status === 'BLOCKED_STALE').length;
@@ -36,7 +40,7 @@ async function Dashboard() {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Startup Factory</h1>
           <p className="mt-1 max-w-xl text-sm text-zinc-600">
-            Agents only build what customer evidence supports. When new evidence contradicts a hypothesis, the work it authorized stops until the founder decides.
+            Tell it your startup idea. Agents check the market for proof the problem is real, then build only what the evidence supports, and stop when the evidence changes.
           </p>
         </div>
         <dl className="flex gap-6 text-sm">
@@ -61,6 +65,16 @@ async function Dashboard() {
       )}
 
       <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_320px]">
+        <div className="space-y-10">
+        <section>
+          <h2 className="text-sm font-semibold text-zinc-900">Validate an idea</h2>
+          <p className="text-xs text-zinc-500">Customer development checks if the problem is real. Product development reads the code. They steer each other.</p>
+          <div className="mt-4 space-y-4">
+            <IdeaChat hasIdea={!!feed} />
+            {feed && <Feed feed={feed} />}
+          </div>
+        </section>
+
         <section>
           <h2 className="text-sm font-semibold text-zinc-900">Trace</h2>
           <p className="text-xs text-zinc-500">Live from the Vercel Board, newest first.</p>
@@ -68,6 +82,7 @@ async function Dashboard() {
             {traces.length ? traces.map((t, i) => <TraceCard key={`${t.id}-${t.version}-${i}`} trace={t} />) : !error && <p className="text-sm text-zinc-500">No runs yet. Start one with <code className="font-mono">npm run worker -- --seed</code>.</p>}
           </div>
         </section>
+        </div>
 
         <aside className="space-y-8">
           <section>

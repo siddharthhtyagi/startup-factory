@@ -6,7 +6,10 @@ export const CHANNELS = ['customer-development', 'product-development', 'verific
 
 // the board records who created a task, not who did it, so name the worker by capability
 const WORKER: Record<string, string> = {
+  'market-research': 'researcher-1',
+  'customer-question': 'researcher-1',
   'customer-research': 'researcher-1',
+  'product-scan': 'engineer-1',
   'customer-critique': 'customer-critic-1',
   engineering: 'engineer-1',
   verification: 'verifier-1',

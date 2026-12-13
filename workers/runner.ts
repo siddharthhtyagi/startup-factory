@@ -50,8 +50,9 @@ export async function runOne(b: Board, worker: Worker, ask: Ask): Promise<boolea
   const beat = setInterval(() => claim.renew(LEASE_S).catch(() => {}), 60_000);
   try {
     const meta = readMeta(claim.task.text);
-    const { summary, actions } = await worker.run({ taskId: claim.task.id, meta, ask, openTaskIds: () => openTaskIds(sf) });
+    const { summary, actions, replies } = await worker.run({ taskId: claim.task.id, text: claim.task.text, meta, ask, openTaskIds: () => openTaskIds(sf) });
     await apply(sf, actions);
+    for (const r of replies ?? []) await sf.reply(r.to, r.text.slice(0, 4000)).catch((e) => console.warn('reply failed', e.message));
     await claim.complete(summary.slice(0, 1000)); // board limit
     console.log(`${worker.name} completed: ${summary}`);
   } catch (error) {

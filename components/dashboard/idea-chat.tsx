@@ -1,0 +1,53 @@
+'use client';
+
+import { useRouter } from 'next/navigation';
+import { useEffect, useState, useTransition } from 'react';
+
+export function IdeaChat({ hasIdea }: { hasIdea: boolean }) {
+  const router = useRouter();
+  const [text, setText] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+
+  // the agents work in the background, so keep the page fresh
+  useEffect(() => {
+    const t = setInterval(() => router.refresh(), 5000);
+    return () => clearInterval(t);
+  }, [router]);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    const res = await fetch('/api/ideas', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text }) });
+    const body = (await res.json().catch(() => ({}))) as { error?: string };
+    if (!res.ok) return setError(body.error ?? 'Something went wrong.');
+    setText('');
+    start(() => router.refresh());
+  }
+
+  return (
+    <form onSubmit={submit} className="rounded-xl border bg-white p-3 shadow-xs focus-within:ring-2 focus-within:ring-zinc-900/10">
+      <textarea
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) e.currentTarget.form?.requestSubmit();
+        }}
+        rows={3}
+        maxLength={1500}
+        placeholder={hasIdea ? 'Pitch another idea, or add what you learned…' : 'Describe your startup idea. Who is it for, and what problem does it solve?'}
+        className="w-full resize-none bg-transparent px-1 text-[15px] leading-relaxed outline-none placeholder:text-zinc-400"
+      />
+      <div className="flex items-center justify-between gap-3 pt-2">
+        <p className="text-xs text-zinc-500">{error ?? 'Customer development and product development agents pick this up on the Vercel Board.'}</p>
+        <button
+          type="submit"
+          disabled={pending || text.trim().length < 10}
+          className="shrink-0 rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white transition disabled:opacity-40"
+        >
+          {pending ? 'Sending…' : 'Validate idea'}
+        </button>
+      </div>
+    </form>
+  );
+}

@@ -2,15 +2,17 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { DroidMessageType, createSession } from '@factory/droid-sdk/node';
+import { AutonomyLevel, DroidMessageType, createSession } from '@factory/droid-sdk/node';
 
-export type Ask = (prompt: string) => Promise<string>;
+// web: allow read only tools like web search. cwd: run inside a real folder instead of an empty one
+export type AskOptions = { web?: boolean; cwd?: string };
+export type Ask = (prompt: string, opts?: AskOptions) => Promise<string>;
 
-export const askDroid: Ask = async (prompt) => {
+export const askDroid: Ask = async (prompt, opts = {}) => {
   if (!process.env.FACTORY_API_KEY?.trim()) throw new Error('FACTORY_API_KEY is not set');
-  const cwd = mkdtempSync(join(tmpdir(), 'sf-'));
+  const cwd = opts.cwd ?? mkdtempSync(join(tmpdir(), 'sf-'));
   const modelId = process.env.DROID_MODEL?.trim();
-  const session = await createSession({ cwd, ...(modelId && { modelId }) });
+  const session = await createSession({ cwd, ...(modelId && { modelId }), ...(opts.web && { autonomyLevel: AutonomyLevel.Low }) });
   try {
     let text = '';
     for await (const msg of session.stream(prompt)) {
@@ -20,7 +22,7 @@ export const askDroid: Ask = async (prompt) => {
     return text;
   } finally {
     await session.close();
-    rmSync(cwd, { recursive: true, force: true });
+    if (!opts.cwd) rmSync(cwd, { recursive: true, force: true });
   }
 };
 
