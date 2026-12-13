@@ -29,12 +29,16 @@ export function readMeta(text: string): SfTaskMeta {
   return SfTaskMeta.parse(JSON.parse(found[1]));
 }
 
+// Board ids are idempotency keys. Scope them by idea, so H-1 of one idea never collides with
+// H-1 of another (or with an earlier run on the same board) (#39)
+export const scopedId = (id: string, ref?: string) => (ref && !id.startsWith(`${ref}:`) ? `${ref}:${id}` : id);
+
 // ref ties every follow-up task to the founder's idea, so the board can group them
 export async function createTask(sf: Handle, a: Omit<CreateTask, 'kind'>, ref?: string) {
   const meta = SfTaskMeta.parse(a.meta);
   const tag = ref && !/^REF: /m.test(a.text) ? `\n\nREF: ${ref}` : '';
   const { task } = await sf.tasks.create(a.channel, {
-    id: a.id,
+    id: scopedId(a.id, ref),
     text: `${a.text}${tag}\n\n${fence(meta)}`,
     labels: a.labels,
     ...(a.needs && { needs: a.needs }),
@@ -50,7 +54,7 @@ export async function apply(sf: Handle, actions: Action[], ref?: string) {
     else if (a.kind === 'unblockTask') await sf.tasks.unblock(a.taskId);
     else if (a.kind === 'cancelTask') await sf.tasks.cancel(a.taskId, a.reason);
     else if (a.kind === 'decisionRequest')
-      await sf.tasks.create('decisions', { id: a.id, text: ref ? `${a.text}\n\nREF: ${ref}` : a.text, labels: { step: 'decision', capability: 'founder' } });
+      await sf.tasks.create('decisions', { id: scopedId(a.id, ref), text: ref ? `${a.text}\n\nREF: ${ref}` : a.text, labels: { step: 'decision', capability: 'founder' } });
     else console.log(`rejected ${a.subject}: ${a.reason}`);
   }
 }
