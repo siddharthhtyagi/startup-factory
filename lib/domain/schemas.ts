@@ -20,7 +20,7 @@ export const EXECUTABLE_TASK_TYPES = ['GENERATE_HYPOTHESIS', 'CRITIQUE_HYPOTHESI
 export const Channel = z.enum(['customer-development', 'product-development', 'verification', 'decisions']);
 export type Channel = z.infer<typeof Channel>;
 
-export const Profile = z.enum(['researcher-1', 'customer-critic-1', 'engineer-1', 'verifier-1']);
+export const Profile = z.enum(['researcher-1', 'customer-critic-1', 'engineer-1', 'verifier-1', 'strategist-1']);
 export type Profile = z.infer<typeof Profile>;
 
 const HypothesisId = z.string().regex(/^H-\d+$/, 'hypothesis ids look like H-1');
@@ -124,3 +124,15 @@ export const SfTaskMeta = z.object({
   attempt: z.number().int().min(0),
 });
 export type SfTaskMeta = z.infer<typeof SfTaskMeta>;
+
+/** #42 strategist-1's recommendation when a hypothesis is superseded. Advice only: the founder decides. */
+export const StrategyRecommendation = z.object({
+  recommendation: z.enum(['PERSEVERE', 'INVESTIGATE', 'ADJUST_ROADMAP', 'PROPOSE_PIVOT']),
+  rationale: z.string().min(1),
+  supportingEvidenceIds: z.array(z.string().regex(/^E-[\w-]+$/)),
+  contradictingEvidenceIds: z.array(z.string().regex(/^E-[\w-]+$/)),
+  alternatives: z.array(z.string().min(1)).max(4),
+  affectedIssues: z.array(z.string().regex(/^I-\d+$/)),
+  nextExperiment: z.string().min(1),
+});
+export type StrategyRecommendation = z.infer<typeof StrategyRecommendation>;

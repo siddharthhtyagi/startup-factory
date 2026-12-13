@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { onMergeCheck } from '../lib/coordinator/merge';
+import { strategyTasks } from '../lib/coordinator/strategy';
 import { onEngineeringResult, onVerification } from '../lib/coordinator/rules';
 import type { EngineeringIssue, SfTaskMeta } from '../lib/domain/schemas';
 import { runEngineering } from '../lib/engineering/engineer';
@@ -119,6 +120,7 @@ export const verifier: Worker = {
     });
     writeReport(repoRoot(), { ...result, branch, verdict });
     const actions = onVerification({ issue, result, verdict, hypotheses: store.hypotheses(), knowledgeRevision: meta.knowledgeRevision });
+    actions.push(...strategyTasks(actions, meta.knowledgeRevision)); // #42
     let summary = verificationSummary(result, verdict);
 
     // #45: a verified, fresh candidate goes straight to the deterministic merge gate
