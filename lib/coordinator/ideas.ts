@@ -1,88 +1,99 @@
 // #35 orchestrator for a founder's idea. deterministic: the agents propose, these rules decide what happens next
 import { getTarget } from '../target';
 import type { CreateTask } from './actions';
+import type { SfTaskMeta } from '../domain/schemas';
 
-export const MAX_QUESTIONS = 2;
+export const MAX_QUESTIONS = 4; // per agent that asks
+export const MAX_NEEDS = 3; // hypotheses tested per idea
 
 const task = (t: Omit<CreateTask, 'kind'>): CreateTask => ({ kind: 'createTask', ...t });
+const tail = (ideaId: string, idea: string, extra = '') => `\n\nREF: ${ideaId}\nIDEA: ${idea}${extra}`;
+const meta = (domain: SfTaskMeta['domain'], taskType: SfTaskMeta['taskType'], capability: string, revision: string, paths: string[]): SfTaskMeta => ({
+  domain,
+  taskType,
+  capability,
+  knowledgePaths: paths,
+  knowledgeRevision: revision,
+  attempt: 0,
+});
+const CUSTOMER = ['workspace/customer-development/'];
 
-/** a new idea fans out to both teams at once */
+/** customer research angles that run in parallel, each its own agent */
+export const RESEARCH = [
+  { capability: 'competitor-research', title: 'Find competitors and what their reviews complain about' },
+  { capability: 'social-research', title: 'Check Reddit, forums and social media: do people have this problem?' },
+  { capability: 'risk-research', title: "Devil's advocate: why would this idea fail?" },
+] as const;
+
+/** a new idea fans out to both teams at once. needs that name another task's id wait for it */
 export function onIdea(input: { ideaId: string; text: string; revision: string }): CreateTask[] {
   const idea = input.text.trim();
-  return [
+  const { ideaId, revision } = input;
+  const research = RESEARCH.map((r) =>
     task({
-      id: `market:${input.ideaId}`,
+      id: `${r.capability}:${ideaId}`,
       channel: 'customer-development',
-      text: `Market research for the founder's idea\n\nREF: ${input.ideaId}\nIDEA: ${idea}`,
-      labels: { capability: 'market-research', step: 'research' },
-      meta: {
-        domain: 'customer',
-        taskType: 'CUSTOMER_RESEARCH',
-        capability: 'market-research',
-        knowledgePaths: ['workspace/customer-development/'],
-        knowledgeRevision: input.revision,
-        attempt: 0,
-      },
+      text: `${r.title}${tail(ideaId, idea)}`,
+      labels: { capability: r.capability, step: 'research' },
+      meta: meta('customer', 'CUSTOMER_RESEARCH', r.capability, revision, CUSTOMER),
+    }),
+  );
+  return [
+    ...research,
+    task({
+      id: `market-research:${ideaId}`,
+      channel: 'customer-development',
+      text: `Weigh all the research: is the problem real, and what needs are worth testing?${tail(ideaId, idea)}`,
+      labels: { capability: 'market-research', step: 'synthesis' },
+      needs: research.map((r) => r.id),
+      meta: meta('customer', 'CUSTOMER_RESEARCH', 'market-research', revision, CUSTOMER),
     }),
     task({
-      id: `scan:${input.ideaId}`,
+      id: `product-scan:${ideaId}`,
       channel: 'product-development',
-      text: `Read the product and list what customers must tell us before we build\n\nREF: ${input.ideaId}\nIDEA: ${idea}`,
+      text: `Read the product and list what customers must tell us before we build${tail(ideaId, idea)}`,
       labels: { capability: 'product-scan', step: 'scan' },
-      meta: {
-        domain: 'product',
-        taskType: 'PRODUCT_CRITIQUE',
-        capability: 'product-scan',
-        knowledgePaths: [getTarget().product_path],
-        knowledgeRevision: input.revision,
-        attempt: 0,
-      },
+      meta: meta('product', 'PRODUCT_CRITIQUE', 'product-scan', revision, [getTarget().product_path]),
+    }),
+    task({
+      id: `product-strategy:${ideaId}`,
+      channel: 'product-development',
+      text: `Sketch product bets and the riskiest assumptions behind them${tail(ideaId, idea)}`,
+      labels: { capability: 'product-strategy', step: 'strategy' },
+      meta: meta('product', 'STRATEGY_EVALUATION', 'product-strategy', revision, [getTarget().product_path]),
     }),
   ];
 }
 
-/** customer evidence is in: ask for a hypothesis built on it */
-export function onMarketResearch(input: { ideaId: string; idea: string; evidenceIds: string[]; revision: string; researchTaskId: string }): CreateTask[] {
+/** synthesis found real needs: test each one as its own hypothesis */
+export function onMarketResearch(input: { ideaId: string; idea: string; evidenceIds: string[]; needs?: string[]; revision: string; researchTaskId: string }): CreateTask[] {
   if (!input.evidenceIds.length) return [];
-  return [
+  const needs = (input.needs ?? []).map((n) => n.trim()).filter(Boolean).slice(0, MAX_NEEDS);
+  return (needs.length ? needs : ['']).map((need, i) =>
     task({
-      id: `hypothesis:${input.ideaId}`,
+      id: `hypothesis:${input.ideaId}:${i}`,
       channel: 'customer-development',
-      text: `Turn the evidence into a hypothesis\nEvidence: ${input.evidenceIds.join(', ')}\n\nREF: ${input.ideaId}\nIDEA: ${input.idea}`,
+      text: `Turn the evidence into a hypothesis${need ? `\nFocus: ${need}` : ''}\nEvidence: ${input.evidenceIds.join(', ')}${tail(input.ideaId, input.idea)}`,
       labels: { capability: 'customer-research', step: 'hypothesis' },
-      needs: [input.researchTaskId],
-      meta: {
-        domain: 'customer',
-        taskType: 'GENERATE_HYPOTHESIS',
-        capability: 'customer-research',
-        knowledgePaths: ['workspace/customer-development/'],
-        knowledgeRevision: input.revision,
-        attempt: 0,
-      },
+      meta: meta('customer', 'GENERATE_HYPOTHESIS', 'customer-research', input.revision, CUSTOMER),
     }),
-  ];
+  );
 }
 
 /** product has questions only customers can answer: send them to customer development */
-export function onProductScan(input: { ideaId: string; idea: string; questions: string[]; revision: string; scanTaskId: string }): CreateTask[] {
+export function onProductScan(input: { ideaId: string; idea: string; questions: string[]; revision: string; scanTaskId: string; from?: string }): CreateTask[] {
+  const from = input.from ?? 'scan';
   return input.questions
     .map((q) => q.trim())
     .filter(Boolean)
     .slice(0, MAX_QUESTIONS)
     .map((q, i) =>
       task({
-        id: `question:${input.ideaId}:${i}`,
+        id: `question:${input.ideaId}:${from}:${i}`,
         channel: 'customer-development',
-        text: `Product development asks: ${q}\n\nREF: ${input.ideaId}\nIDEA: ${input.idea}\nRE: ${input.scanTaskId}`,
+        text: `Product development asks: ${q}${tail(input.ideaId, input.idea, `\nRE: ${input.scanTaskId}`)}`,
         labels: { capability: 'customer-question', step: 'question' },
-        meta: {
-          domain: 'customer',
-          taskType: 'CUSTOMER_RESEARCH',
-          capability: 'customer-question',
-          knowledgePaths: ['workspace/customer-development/'],
-          knowledgeRevision: input.revision,
-          attempt: 0,
-        },
+        meta: meta('customer', 'CUSTOMER_RESEARCH', 'customer-question', input.revision, CUSTOMER),
       }),
     );
 }
@@ -90,3 +101,4 @@ export function onProductScan(input: { ideaId: string; idea: string; questions: 
 // tasks carry the idea as REF and IDEA lines, so any worker can follow the thread of one idea
 export const ideaOf = (text: string) => text.match(/\nIDEA: ([\s\S]*?)(?=\nRE: |\n\n```|$)/)?.[1]?.trim() ?? '';
 export const refOf = (text: string) => text.match(/^REF: (\S+)/m)?.[1] ?? `idea-${Date.now().toString(36)}`;
+export const focusOf = (text: string) => text.match(/^Focus: (.*)$/m)?.[1]?.trim() ?? '';
