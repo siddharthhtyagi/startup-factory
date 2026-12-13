@@ -33,12 +33,13 @@ function Hero({ compact = false, hasIdea = false }: { compact?: boolean; hasIdea
   return (
     <section className={compact ? 'mx-auto mt-8 max-w-2xl text-center' : 'mx-auto flex min-h-[78vh] max-w-2xl flex-col justify-center text-center'}>
       <h1 className={compact ? 'text-2xl font-semibold tracking-tight text-zinc-900' : 'text-4xl font-semibold tracking-tight text-zinc-900 sm:text-5xl'}>
-        Is your idea worth building?
+        Make your idea worth building.
       </h1>
       {!compact && (
         <p className="mx-auto mt-4 max-w-xl text-zinc-600">
-          Pitch it. A team of agents digs through competitors, reviews, Reddit and the reasons it could fail. Product agents read the code and build only
-          what the evidence supports. Every task is a sticky note on the Vercel Board.
+          Pitch it to a team of agents built to pick it apart. They dig through competitors, reviews and Reddit, argue every reason it could fail,
+          and push it toward the version customers actually need. Product agents build only what survives the evidence. Every task is a sticky note on
+          the Vercel Board.
         </p>
       )}
       <div className={compact ? 'mt-4 text-left' : 'mt-8 text-left'}>
