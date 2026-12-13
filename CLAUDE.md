@@ -1,1 +1,1 @@
-Read AGENTS.md and docs/SPEC.md before any work.
+Read AGENTS.md before any work.
