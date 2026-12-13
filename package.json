@@ -16,7 +16,8 @@
     "typecheck": "tsc --noEmit",
     "board:schemas": "tsx --env-file-if-exists=.env.local scripts/register-schemas.ts",
     "verify": "tsx --env-file-if-exists=.env.local scripts/run-verify.ts",
-    "engineer": "tsx --env-file-if-exists=.env.local scripts/run-engineering.ts"
+    "engineer": "tsx --env-file-if-exists=.env.local scripts/run-engineering.ts",
+    "requeue": "tsx --env-file=.env.local scripts/requeue-engineering.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
