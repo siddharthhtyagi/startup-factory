@@ -1,7 +1,7 @@
 ---
 id: E-102
 source: shift-lead-interview-1
-segment: retail store managers
+segment: retail shift leads
 collected: 2026-12-13
 synthetic: true
 ---

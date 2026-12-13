@@ -32,7 +32,8 @@ const researcher: Worker = {
   capability: 'customer-research',
   async run({ taskId, meta, ask }) {
     const reply = await ask(`You are a customer researcher. ${GUARD}
-Write one testable hypothesis the evidence supports.
+Write one testable hypothesis about a problem these users have and what they need.
+Claim only what the evidence can show today. Do not predict time saved or other effects of a feature nobody has built.
 Shape: {"claim": string, "segment": string, "supportingEvidenceIds": string[], "contradictingEvidenceIds": string[]}
 
 ${evidenceBlock()}`);
@@ -66,7 +67,9 @@ const critic: Worker = {
     const h = store.hypotheses().find((x) => x.id === ref?.hypothesisId && x.version === ref?.version);
     if (!h) throw new Error(`no record for ${ref?.hypothesisId} v${ref?.version}`);
     const reply = await ask(`You are a skeptical critic who did not write this hypothesis. ${GUARD}
-Judge it only against the evidence. SUPPORTED needs at least two independent sources and no serious counter evidence.
+Judge it only against the evidence. The question is whether the problem and need are real enough to justify a small, reversible feature.
+Outcomes get measured after it ships, so do not require a prototype or measurements.
+SUPPORTED needs at least two independent sources and no serious counter evidence.
 Shape: {"verdict": "SUPPORTED"|"NEEDS_MORE_EVIDENCE"|"CONTRADICTED"|"REVISE", "rationale": string}
 
 Hypothesis: ${h.claim} (segment: ${h.segment})
