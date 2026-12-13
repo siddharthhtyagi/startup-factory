@@ -2,10 +2,7 @@
 // usage: npm run worker -- [profile ...] [--seed] [--watch]
 import { pathToFileURL } from 'node:url';
 import { board, type Board } from '@vercel/board';
-import { findBlocks } from '@vercel/board/schemas';
-import { SfTaskMeta } from '../lib/domain/schemas';
-import { registerSfTaskSchema } from '../lib/domain/sf-task-schema';
-import { apply, createTask, type Handle } from './apply';
+import { apply, createTask, readMeta, setupSchema, type Handle } from './apply';
 import { askDroid, type Ask } from './droid';
 import { WORKERS, type Worker } from './profiles';
 import * as store from './store';
@@ -52,8 +49,7 @@ export async function runOne(b: Board, worker: Worker, ask: Ask): Promise<boolea
   console.log(`${worker.name} claimed ${claim.task.id}`);
   const beat = setInterval(() => claim.renew(LEASE_S).catch(() => {}), 60_000);
   try {
-    const found = findBlocks(claim.task.text).find((f) => f.data);
-    const meta = SfTaskMeta.parse(found?.data);
+    const meta = readMeta(claim.task.text);
     const { summary, actions } = await worker.run({ taskId: claim.task.id, meta, ask, openTaskIds: () => openTaskIds(sf) });
     await apply(sf, actions);
     await claim.complete(summary.slice(0, 2000));
@@ -84,7 +80,7 @@ async function main() {
   if (!workers.length) throw new Error(`unknown profile. pick from: ${WORKERS.map((w) => w.name).join(', ')}`);
 
   const b = board({ name: process.env.BOARD_NAME || 'startup-factory' });
-  await registerSfTaskSchema(b);
+  await setupSchema(b);
   if (args.includes('--seed')) await seed(b.as('researcher-1'));
   do await drain(b, workers, askDroid);
   while (args.includes('--watch'));
