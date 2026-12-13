@@ -1,0 +1,18 @@
+{
+  "id": "I-1",
+  "type": "FEATURE",
+  "title": "Filter incidents by reviewed state",
+  "acceptanceCriteria": [
+    "filterIncidents(incidents, { reviewed }) returns only incidents whose reviewed flag matches",
+    "filterIncidents does not change the input array"
+  ],
+  "authorizedBy": {
+    "hypothesisId": "H-1",
+    "version": 1
+  },
+  "status": "BLOCKED",
+  "attempt": 0,
+  "candidateSha": "4f1f7af217bb3580b0d57c1a431e86ca7aa46126",
+  "blockedReason": "authorization stale: H-1 v1 superseded by v2",
+  "blockedFrom": "AWAITING_APPROVAL"
+}

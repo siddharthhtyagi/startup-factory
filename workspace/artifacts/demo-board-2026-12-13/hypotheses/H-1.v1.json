@@ -1,0 +1,15 @@
+{
+  "id": "H-1",
+  "version": 1,
+  "claim": "Retail store staff who check the incident list (store managers, shift leads, and district managers) cannot easily tell which incidents have already been reviewed and which have not, because reviewed and unreviewed incidents appear mixed together in one list. Because of this, they reread incidents they already handled, miss new ones (one cooler alarm went unnoticed for a day), and check review status by phone. They need a way to see only the unreviewed incidents, or to clearly tell them apart from reviewed ones. Test: ask current users to find every unreviewed incident in a list with reviewed and unreviewed incidents mixed together, the way it looks today. Record how many unreviewed incidents they miss and how often they cannot say what has been reviewed.",
+  "segment": "Retail store managers, shift leads, and district managers who review store incident lists",
+  "supportingEvidenceIds": [
+    "E-A1",
+    "E-A2",
+    "E-A3",
+    "E-A4"
+  ],
+  "contradictingEvidenceIds": [],
+  "status": "SUPPORTED",
+  "author": "researcher-1"
+}

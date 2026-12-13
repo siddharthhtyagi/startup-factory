@@ -68,6 +68,18 @@ export const cleanBody = (text: string) =>
     .trim();
 export const titleOf = (text: string) => cleanBody(text).split('\n')[0] ?? '';
 
+// raw API/tool errors are for logs; the founder gets one plain sentence (#39)
+export function humanError(reason: string | null | undefined): string {
+  const r = (reason ?? "").trim();
+  if (!r) return "The agent stopped without saying why. It will be retried.";
+  if (/longer than \d+ characters/i.test(r)) return "The agent wrote a reply too long for the Board. It was fixed and re-run.";
+  if (/timed? ?out|ETIMEDOUT|ECONNRESET|fetch failed|network/i.test(r)) return "A network call timed out. The agent will retry.";
+  if (/rate.?limit|429/i.test(r)) return "The model was rate-limited. The agent will retry.";
+  if (/no (READY )?issue|no engineering issue/i.test(r)) return "The agent could not find the feature it was asked to build. It was re-queued.";
+  const first = r.replace(/^(Error|Invalid request):\s*/i, "").split(/(?<=\.)\s|\n/)[0];
+  return first.length > 140 ? `${first.slice(0, 137)}…` : first;
+}
+
 function column(t: BoardTask): Column {
   if (t.channel === 'decisions') return t.state === 'completed' || t.state === 'cancelled' ? 'done' : 'you';
   if (t.state === 'blocked') return 'you';
@@ -90,7 +102,7 @@ export function toNote(t: BoardTask): Note {
     agent: t.claimedBy ?? (worked ? (WORKER[t.labels.capability ?? ''] ?? null) : null),
     from: creatorTeam && creatorTeam !== 'orchestrator' && creatorTeam !== team ? creatorTeam : null,
     state: t.state,
-    result: t.state === 'failed' ? `Failed: ${t.reason ?? 'unknown'}` : t.state === 'blocked' ? `Blocked: ${t.blocked ?? ''}` : t.result,
+    result: t.state === 'failed' ? `Failed: ${humanError(t.reason)}` : t.state === 'blocked' ? `Blocked: ${t.blocked ?? ''}` : t.result,
     createdAt: t.createdAt,
   };
 }

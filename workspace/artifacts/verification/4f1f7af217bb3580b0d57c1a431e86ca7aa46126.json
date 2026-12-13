@@ -1,0 +1,8 @@
+{
+  "sha": "4f1f7af217bb3580b0d57c1a431e86ca7aa46126",
+  "command": "npx vitest run tests/acceptance && cd demo-product && npm test",
+  "exitCode": 0,
+  "output": "\n RUN  v5.1.2 /vercel/startup-factory\n\n ✓ tests/acceptance/filter.test.ts (3 tests) 6ms\n\n Test Files  1 passed (1)\n      Tests  3 passed (3)\n   Start at  22:44:39\n   Duration  200ms (transform 59%, import 22%, tests 10%, worker 8%)\n\n\n> demo-product@0.1.0 test\n> node --test \"src/**/*.test.ts\"\n\n✔ listIncidents sorts newest first (11.141368ms)\n✔ markReviewed does not mutate input (0.256828ms)\n✔ markReviewed rejects unknown id (0.303668ms)\n✔ renderIncidents shows review state (0.307239ms)\n✔ filterIncidents returns only matching reviewed state (0.84142ms)\n✔ filterIncidents does not mutate input (0.340455ms)\nℹ tests 6\nℹ suites 0\nℹ pass 6\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 139.389346\n",
+  "timestamp": "2026-12-13T22:44:39.734Z",
+  "branch": "sf/msg_ab56ce97-506d-47c3-b33e-7336fb6c0457_1"
+}
