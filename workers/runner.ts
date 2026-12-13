@@ -52,7 +52,7 @@ export async function runOne(b: Board, worker: Worker, ask: Ask): Promise<boolea
     const meta = readMeta(claim.task.text);
     const { summary, actions } = await worker.run({ taskId: claim.task.id, meta, ask, openTaskIds: () => openTaskIds(sf) });
     await apply(sf, actions);
-    await claim.complete(summary.slice(0, 1000)) // board limit;
+    await claim.complete(summary.slice(0, 1000)); // board limit
     console.log(`${worker.name} completed: ${summary}`);
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
