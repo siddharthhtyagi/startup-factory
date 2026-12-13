@@ -77,6 +77,7 @@ export const IssueStatus = z.enum([
   'REJECTED',
   'DEAD_LETTER',
   'APPROVED',
+  'MERGED', // passed the auto-merge gate (#45) into the target's integration branch, never main
 ]);
 export type IssueStatus = z.infer<typeof IssueStatus>;
 
@@ -93,6 +94,8 @@ export const EngineeringIssue = z
     blockedReason: z.string().optional(),
     /** Status before a BLOCK, restored when the founder re-authorizes. */
     blockedFrom: IssueStatus.optional(),
+    /** Merge commit on the integration branch (#45). */
+    mergedSha: GitSha.optional(),
   })
   .superRefine((issue, ctx) => {
     if (issue.type === 'FEATURE' && !issue.authorizedBy) {

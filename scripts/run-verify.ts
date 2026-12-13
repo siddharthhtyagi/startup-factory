@@ -2,6 +2,7 @@
 // Run: npm run verify -- <branch> <sha>
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { getTarget, repoUrl } from '../lib/target';
 import { verificationSummary, verifyCandidate, writeReport } from '../lib/verification/verify';
 
 const [branch, sha] = process.argv.slice(2);
@@ -13,7 +14,7 @@ const root = resolve(import.meta.dirname, '..');
 const vitestVersion = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8')).devDependencies.vitest.replace(/^[^\d]*/, '');
 
 const result = await verifyCandidate({
-  repoUrl: process.env.SF_REPO_URL ?? 'https://github.com/siddharthhtyagi/startup-factory.git',
+  repoUrl: process.env.SF_REPO_URL ?? repoUrl(getTarget(root)),
   branch,
   sha,
   vitestVersion,

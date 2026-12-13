@@ -5,6 +5,7 @@ import { onHypothesisSuperseded } from '../lib/coordinator/stale';
 import { focusOf, ideaOf, refOf, RESEARCH, onMarketResearch, onProductScan } from '../lib/coordinator/ideas';
 import { Critique, Hypothesis, type Channel, type SfTaskMeta } from '../lib/domain/schemas';
 import { resolve } from 'node:path';
+import { getTarget } from '../lib/target';
 import { z } from 'zod';
 import { extractJson, type Ask } from './droid';
 import * as store from './store';
@@ -22,7 +23,8 @@ export type Job = {
   openTaskIds: () => Promise<Record<string, string[]>>;
 };
 // replies are posted on other threads, so one team can answer the other
-export type Outcome = { summary: string; actions: Action[]; replies?: { to: string; text: string }[] };
+// state: app-level `state` label for the task (#45), e.g. merged or merge_refused_stale
+export type Outcome = { summary: string; actions: Action[]; replies?: { to: string; text: string }[]; state?: string };
 export type Worker = {
   name: string; // the board actor that signs the sticky note
   channel: Channel;
@@ -246,7 +248,7 @@ In two sentences, say what the product does today and what is missing for the id
 If the code has nothing to do with the idea, say so and describe the smallest first version worth building instead.
 Then list up to 4 questions that only real customers can answer and that would change what we build next.
 Reply with one JSON object and nothing else. Shape: {"summary": string, "questions": string[]}`,
-      { cwd: resolve('demo-product'), onStep: step },
+      { cwd: resolve(getTarget().product_path), onStep: step },
     );
     const s = Scan.parse(extractJson(reply));
     stage(3);

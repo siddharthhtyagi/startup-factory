@@ -135,4 +135,29 @@ describe('verify -> approval', () => {
   it('rejects a result for a different sha', () => {
     expect(kinds(onVerification({ issue: feature(), result: { ...pass, sha: 'd'.repeat(40) }, hypotheses: [h1], knowledgeRevision: REV }))).toEqual(['reject']);
   });
+
+  // #51: the code-computed verdict, not a model, decides
+  const verdict = (overall: 'VERIFIED' | 'FAILED' | 'INCOMPLETE', reasons: string[] = []) => ({
+    sha: pass.sha, overall, customer_validation: 'PENDING' as const, exitCode: pass.exitCode, criteria: [], reasons, summary_for_founder: '',
+  });
+  it('VERIFIED verdict + fresh authorization -> AWAITING_APPROVAL', () => {
+    expect(onVerification({ issue: feature(), result: pass, verdict: verdict('VERIFIED'), hypotheses: [h1], knowledgeRevision: REV })).toMatchObject([{ issue: { status: 'AWAITING_APPROVAL' } }]);
+  });
+  it('FAILED verdict retries even with exit 0 (e.g. critic rejected this sha)', () => {
+    const out = onVerification({ issue: feature(), result: pass, verdict: verdict('FAILED', ['product critic REJECT for aaaaaaa']), hypotheses: [h1], knowledgeRevision: REV });
+    expect(out[0]).toMatchObject({ kind: 'reject', reason: 'verification failed (product critic REJECT for aaaaaaa)' });
+    expect(out[1]).toMatchObject({ issue: { status: 'READY', attempt: 1 } });
+  });
+  it('INCOMPLETE verdict blocks and asks the founder instead of approving', () => {
+    const out = onVerification({ issue: feature(), result: pass, verdict: verdict('INCOMPLETE', ['no trusted test mapped to: x']), hypotheses: [h1], knowledgeRevision: REV });
+    expect(out[0]).toMatchObject({ issue: { status: 'BLOCKED', blockedReason: 'verification incomplete: no trusted test mapped to: x' } });
+    expect(out[1]).toMatchObject({ kind: 'decisionRequest' });
+  });
+  it('stale authorization wins over INCOMPLETE', () => {
+    const out = onVerification({ issue: feature(), result: pass, verdict: verdict('INCOMPLETE', ['x']), hypotheses: [h1, h1v2Contradicted], knowledgeRevision: REV });
+    expect(out[0]).toMatchObject({ issue: { blockedReason: 'authorization stale: H-1 v1 superseded by v2' } });
+  });
+  it('rejects a verdict that does not match the result', () => {
+    expect(kinds(onVerification({ issue: feature(), result: pass, verdict: { ...verdict('VERIFIED'), exitCode: 1 }, hypotheses: [h1], knowledgeRevision: REV }))).toEqual(['reject']);
+  });
 });

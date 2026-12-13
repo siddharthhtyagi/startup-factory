@@ -1,4 +1,5 @@
 // #35 orchestrator for a founder's idea. deterministic: the agents propose, these rules decide what happens next
+import { getTarget } from '../target';
 import type { CreateTask } from './actions';
 import type { SfTaskMeta } from '../domain/schemas';
 
@@ -52,14 +53,14 @@ export function onIdea(input: { ideaId: string; text: string; revision: string }
       channel: 'product-development',
       text: `Read the product and list what customers must tell us before we build${tail(ideaId, idea)}`,
       labels: { capability: 'product-scan', step: 'scan' },
-      meta: meta('product', 'PRODUCT_CRITIQUE', 'product-scan', revision, ['demo-product/']),
+      meta: meta('product', 'PRODUCT_CRITIQUE', 'product-scan', revision, [getTarget().product_path]),
     }),
     task({
       id: `product-strategy:${ideaId}`,
       channel: 'product-development',
       text: `Sketch product bets and the riskiest assumptions behind them${tail(ideaId, idea)}`,
       labels: { capability: 'product-strategy', step: 'strategy' },
-      meta: meta('product', 'STRATEGY_EVALUATION', 'product-strategy', revision, ['demo-product/']),
+      meta: meta('product', 'STRATEGY_EVALUATION', 'product-strategy', revision, [getTarget().product_path]),
     }),
   ];
 }

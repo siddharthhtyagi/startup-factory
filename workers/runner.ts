@@ -122,8 +122,9 @@ export async function runOne(b: Board, worker: Worker, ask: Ask): Promise<boolea
         post(`▸ Attempt ${attempt} did not work, trying again`);
       }
     }
-    const { summary, actions, replies } = outcome!;
+    const { summary, actions, replies, state } = outcome!;
     await apply(sf, actions, ref);
+    if (state) await sf.label(claim.task.id, { set: { state } }).catch((e) => console.warn('state label failed', e.message));
     stage(stages.length - 1);
     // the board caps a task result at 1000 characters, so long text goes on the thread in full
     const longText = summary.length > 1000 ? [{ to: claim.task.id, text: summary }] : [];
