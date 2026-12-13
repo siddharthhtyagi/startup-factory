@@ -116,8 +116,11 @@ describe('verify -> approval', () => {
     expect(out[0]).toMatchObject({ issue: { status: 'BLOCKED', blockedReason: 'authorization stale: H-1 v1 superseded by v2' } });
     expect(out[1]).toMatchObject({ kind: 'decisionRequest' });
   });
-  it('a newer SUPPORTED version does not make it stale', () => {
-    expect(authorizationFreshness(feature(), [h1, { ...h1, version: 2 }])).toEqual({ fresh: true });
+  it('a newer SUPPORTED version still supersedes: it can be a different claim', () => {
+    expect(authorizationFreshness(feature(), [h1, { ...h1, version: 2 }])).toEqual({ fresh: false, reason: 'authorization stale: H-1 v1 superseded by v2' });
+  });
+  it('a newer version still PROPOSED (not yet critiqued) does not', () => {
+    expect(authorizationFreshness(feature(), [h1, { ...h1, version: 2, status: 'PROPOSED' }])).toEqual({ fresh: true });
   });
   it('BUG issues have no authorization to go stale', () => {
     expect(authorizationFreshness(feature({ type: 'BUG', authorizedBy: undefined }), [h1, h1v2Contradicted])).toEqual({ fresh: true });
