@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { Suspense } from 'react';
 import { connection } from 'next/server';
 import { IdeaChat } from '@/components/dashboard/idea-chat';
@@ -14,7 +15,7 @@ async function load(): Promise<{ tasks: BoardTask[]; error?: string }> {
   }
 }
 
-export default function Home() {
+export default function Home({ searchParams }: { searchParams: Promise<{ idea?: string }> }) {
   return (
     <main className="min-h-screen bg-[#f4f1ea] bg-[radial-gradient(rgba(0,0,0,0.07)_1px,transparent_1px)] bg-[size:18px_18px]">
       <div className="mx-auto w-full max-w-7xl px-6 py-10">
@@ -27,30 +28,37 @@ export default function Home() {
           </p>
         </header>
         <Suspense fallback={<p className="mt-10 text-sm text-zinc-500">Reading the Board…</p>}>
-          <Board />
+          <Board searchParams={searchParams} />
         </Suspense>
       </div>
     </main>
   );
 }
 
-async function Board() {
-  const { tasks, error } = await load();
-  const view = boardView(tasks);
+async function Board({ searchParams }: { searchParams: Promise<{ idea?: string }> }) {
+  // the board shows the idea named in the url, so every visit starts clean
+  const ref = (await searchParams).idea ?? null;
+  const { tasks, error } = ref ? await load() : { tasks: [] as BoardTask[], error: undefined };
+  const view = boardView(tasks, ref);
   return (
     <div className="mt-8 space-y-8">
       <div className="max-w-3xl">
-        <IdeaChat hasIdea={!!view.idea} />
+        <IdeaChat hasIdea={!!ref} />
       </div>
       {error && <p className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">Could not read the Board: {error}</p>}
       {view.idea && (
         <div className="relative max-w-3xl rotate-[-0.4deg] rounded-[3px] bg-white p-5 shadow-[0_8px_20px_-10px_rgba(0,0,0,0.35)]">
           <span aria-hidden className="absolute -top-2.5 left-8 h-5 w-20 rotate-[3deg] bg-amber-100/80" />
-          <p className="text-[11px] font-semibold tracking-wider text-zinc-400 uppercase">The idea</p>
+          <div className="flex items-center justify-between">
+            <p className="text-[11px] font-semibold tracking-wider text-zinc-400 uppercase">The idea</p>
+            <Link href="/" className="text-xs text-zinc-500 underline-offset-2 hover:underline">
+              New idea
+            </Link>
+          </div>
           <p className="mt-1 font-[family-name:var(--font-hand)] text-2xl leading-snug text-zinc-900">{view.idea}</p>
         </div>
       )}
-      <TaskBoard view={view} />
+      {ref && <TaskBoard view={view} />}
     </div>
   );
 }

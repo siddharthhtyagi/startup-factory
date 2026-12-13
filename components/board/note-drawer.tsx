@@ -55,38 +55,39 @@ export function NoteDrawer({ note, onClose }: { note: Note | null; onClose: () =
   return (
     <AnimatePresence>
       {note && (
-        <>
-          <motion.div className="fixed inset-0 z-40 bg-zinc-950/25 backdrop-blur-[2px]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} />
-          <motion.aside
+        <div className="fixed inset-0 z-40 flex items-center justify-center p-4 sm:p-8">
+          <motion.div className="absolute inset-0 bg-zinc-950/30 backdrop-blur-[3px]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} />
+          {/* same layoutId as the note on the board, so the note itself zooms up to fill the screen */}
+          <motion.article
+            layoutId={note.id}
             role="dialog"
             aria-label={note.title}
-            className="fixed inset-y-0 right-0 z-50 flex w-full max-w-md flex-col overflow-y-auto bg-[#fbfaf7] shadow-2xl"
-            initial={{ x: '100%' }}
-            animate={{ x: 0 }}
-            exit={{ x: '100%' }}
-            transition={{ type: 'spring', stiffness: 300, damping: 32 }}
+            className={cn('relative z-10 flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-[4px] shadow-[0_30px_80px_-20px_rgba(0,0,0,0.5)]', TEAM[note.team].paper, TEAM[note.team].ink)}
+            transition={{ type: 'spring', stiffness: 280, damping: 30 }}
           >
-            <div className={cn('relative p-6 pb-5', TEAM[note.team].paper, TEAM[note.team].ink)}>
-              <button onClick={onClose} className="absolute top-4 right-4 rounded-full p-1.5 hover:bg-black/5" aria-label="Close">
+            <span aria-hidden className="absolute -top-1 left-1/2 z-10 h-7 w-28 -translate-x-1/2 rotate-[-2deg] bg-white/55 shadow-sm" />
+            <motion.div className="overflow-y-auto" initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { delay: 0.18 } }} exit={{ opacity: 0, transition: { duration: 0.08 } }}>
+            <div className="relative px-8 pt-10 pb-5">
+              <button onClick={onClose} className="absolute top-5 right-5 rounded-full p-1.5 hover:bg-black/5" aria-label="Close">
                 <X className="size-4" />
               </button>
               <p className="text-[11px] font-semibold tracking-wider uppercase opacity-70">
                 {TEAM[note.team].label}
                 {note.from && <> · from {TEAM[note.from].label}</>}
               </p>
-              <h2 className="mt-2 pr-8 font-[family-name:var(--font-hand)] text-3xl leading-tight">{note.title}</h2>
+              <h2 className="mt-2 pr-8 font-[family-name:var(--font-hand)] text-4xl leading-tight">{note.title}</h2>
               <p className="mt-3 text-sm opacity-80">
                 {STATE[note.state] ?? note.state}
                 {note.agent && (
                   <>
                     {' · '}
-                    <span className="font-[family-name:var(--font-hand)] text-lg">{note.agent}</span>
+                    <span className="font-[family-name:var(--font-hand)] text-xl">{note.agent}</span>
                   </>
                 )}
               </p>
             </div>
 
-            <div className="space-y-6 p-6">
+            <div className="mx-4 mb-4 space-y-6 rounded-[3px] bg-white/70 p-6 text-zinc-900">
               <section>
                 <div className="flex items-baseline justify-between">
                   <h3 className="text-xs font-semibold tracking-wider text-zinc-500 uppercase">Progress</h3>
@@ -146,8 +147,9 @@ export function NoteDrawer({ note, onClose }: { note: Note | null; onClose: () =
                 <p className="mt-2 text-sm leading-relaxed whitespace-pre-line text-zinc-600">{note.body}</p>
               </section>
             </div>
-          </motion.aside>
-        </>
+            </motion.div>
+          </motion.article>
+        </div>
       )}
     </AnimatePresence>
   );

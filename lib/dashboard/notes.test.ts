@@ -14,9 +14,13 @@ describe('boardView', () => {
     t({ text: 'Product development asks: hide or sort?\n\nREF: idea-2', createdBy: 'engineer-1', state: 'completed', labels: { capability: 'customer-question' }, createdAt: '2026-12-13T22:01:00Z' }),
     t({ channel: 'decisions', text: 'Pick a pivot\n\nREF: idea-2', createdAt: '2026-12-13T22:02:00Z' }),
   ];
-  const view = boardView(tasks);
+  const view = boardView(tasks, 'idea-2');
 
-  it('shows only the newest idea', () => {
+  it('starts empty with no idea picked', () => {
+    expect(boardView(tasks, null).notes).toEqual([]);
+  });
+
+  it('shows only the picked idea', () => {
     expect(view.ref).toBe('idea-2');
     expect(view.idea).toBe('incident app for stores');
     expect(view.notes).toHaveLength(3);

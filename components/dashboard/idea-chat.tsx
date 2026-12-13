@@ -11,18 +11,19 @@ export function IdeaChat({ hasIdea }: { hasIdea: boolean }) {
 
   // the agents work in the background, so keep the page fresh
   useEffect(() => {
-    const t = setInterval(() => router.refresh(), 5000);
+    if (!hasIdea) return;
+    const t = setInterval(() => router.refresh(), 4000);
     return () => clearInterval(t);
-  }, [router]);
+  }, [router, hasIdea]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
     const res = await fetch('/api/ideas', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text }) });
-    const body = (await res.json().catch(() => ({}))) as { error?: string };
+    const body = (await res.json().catch(() => ({}))) as { error?: string; ideaId?: string };
     if (!res.ok) return setError(body.error ?? 'Something went wrong.');
     setText('');
-    start(() => router.refresh());
+    start(() => router.push(`/?idea=${body.ideaId}`));
   }
 
   return (
@@ -35,7 +36,7 @@ export function IdeaChat({ hasIdea }: { hasIdea: boolean }) {
         }}
         rows={3}
         maxLength={1500}
-        placeholder={hasIdea ? 'Pitch another idea, or add what you learned…' : 'Describe your startup idea. Who is it for, and what problem does it solve?'}
+        placeholder={hasIdea ? 'Pitch another idea…' : 'Describe your startup idea. Who is it for, and what problem does it solve?'}
         className="w-full resize-none bg-transparent px-1 text-[15px] leading-relaxed outline-none placeholder:text-zinc-400"
       />
       <div className="flex items-center justify-between gap-3 pt-2">

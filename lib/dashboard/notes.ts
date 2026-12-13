@@ -95,12 +95,10 @@ export function toNote(t: BoardTask): Note {
   };
 }
 
-/** the newest idea and every task that grew out of it */
-export function boardView(tasks: BoardTask[], all = false): BoardView {
-  const tagged = tasks.filter((t) => refOf(t.text));
-  const newest = tagged.reduce<BoardTask | null>((a, b) => (!a || b.createdAt > a.createdAt ? b : a), null);
-  const ref = newest ? refOf(newest.text) : null;
-  const mine = all || !ref ? tasks : tasks.filter((t) => refOf(t.text) === ref);
+/** one idea and every task that grew out of it. no ref means a fresh, empty board */
+export function boardView(tasks: BoardTask[], ref: string | null): BoardView {
+  if (!ref) return { ref: null, idea: null, notes: [], handoffs: [] };
+  const mine = tasks.filter((t) => refOf(t.text) === ref);
   const notes = mine.map(toNote).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   const first = mine.filter((t) => ideaOf(t.text)).sort((a, b) => a.createdAt.localeCompare(b.createdAt))[0];
   const handoffs = notes

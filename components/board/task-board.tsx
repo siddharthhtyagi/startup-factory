@@ -61,9 +61,14 @@ export function TaskBoard({ view }: { view: BoardView }) {
                 <p className="-mt-3 mb-4 px-1 text-[11px] text-zinc-400">{col.hint}</p>
                 <div className="space-y-5 px-1 pt-2">
                   <AnimatePresence mode="popLayout">
-                    {notes.map((n) => (
-                      <StickyNote key={n.id} note={n} onOpen={() => setOpenId(n.id)} />
-                    ))}
+                    {notes.map((n) =>
+                      n.id === openId ? (
+                        // keeps the note's spot while it is zoomed in
+                        <div key={n.id} className="h-36 rounded-[3px] border-2 border-dashed border-black/10" />
+                      ) : (
+                        <StickyNote key={n.id} note={n} onOpen={() => setOpenId(n.id)} />
+                      ),
+                    )}
                   </AnimatePresence>
                 </div>
               </section>
