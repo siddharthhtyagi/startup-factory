@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { Suspense } from 'react';
 import { connection } from 'next/server';
 import { IdeaChat } from '@/components/dashboard/idea-chat';
+import { ideaChatEnabled, passcodeRequired } from '@/lib/idea-gate';
 import { TaskBoard } from '@/components/board/task-board';
 import { readBoard } from '@/lib/dashboard/board-read';
 import { boardView, type BoardTask } from '@/lib/dashboard/notes';
@@ -41,7 +42,7 @@ function Hero({ compact = false, hasIdea = false }: { compact?: boolean; hasIdea
         </p>
       )}
       <div className={compact ? 'mt-4 text-left' : 'mt-8 text-left'}>
-        <IdeaChat hasIdea={hasIdea} />
+        <IdeaChat hasIdea={hasIdea} enabled={ideaChatEnabled()} needsPasscode={passcodeRequired()} />
       </div>
     </section>
   );

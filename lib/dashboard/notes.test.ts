@@ -62,6 +62,8 @@ describe('#39 demo story', () => {
     expect(humanError('Invalid request: result should NOT be longer than 1000 characters')).toMatch(/too long for the Board/);
     expect(toNote({ ...base, id: 'f', channel: 'customer-development', state: 'failed', reason: 'Invalid request: result should NOT be longer than 1000 characters', text: 'Critique' }).result).not.toMatch(/Invalid request/);
   });
+});
+
 it('groups finished tasks by idea for the done page', () => {
   const done = doneByIdea([
     t({ text: 'a\n\nREF: idea-1\nIDEA: first', state: 'completed', createdAt: '2026-12-13T21:00:00Z' }),
