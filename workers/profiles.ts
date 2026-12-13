@@ -41,7 +41,10 @@ const known = (ids: string[]) => {
   return ids.filter((id) => have.has(id));
 };
 
-const Feature = z.object({ title: z.string().min(1), acceptanceCriteria: z.array(z.string().min(1)).min(1).max(5) });
+// models often send a few more items than asked. keep the first n instead of failing the task
+const upTo = <T extends z.ZodTypeAny>(item: T, n: number) => z.array(item).transform((a) => a.slice(0, n));
+
+const Feature = z.object({ title: z.string().min(1), acceptanceCriteria: upTo(z.string().min(1), 5) });
 
 const researcher: Worker = {
   name: 'researcher-1',
@@ -127,9 +130,9 @@ Reply with one JSON object and nothing else.`;
 const Findings = z.object({
   problemIsReal: z.enum(['yes', 'no', 'unclear']),
   summary: z.string().min(1),
-  competitors: z.array(z.object({ name: z.string(), url: z.string().optional(), complaints: z.array(z.string()) })).max(6),
-  evidence: z.array(z.object({ source: z.string().min(1), segment: z.string().min(1), quote: z.string().min(1) })).max(8),
-  pivots: z.array(z.string()).max(4),
+  competitors: upTo(z.object({ name: z.string(), url: z.string().nullish(), complaints: upTo(z.string(), 4) }), 6),
+  evidence: upTo(z.object({ source: z.string().min(1), segment: z.string().min(1), quote: z.string().min(1) }), 8),
+  pivots: upTo(z.string(), 4).default([]),
 });
 
 const marketResearcher: Worker = {
@@ -179,7 +182,7 @@ Shape: {"problemIsReal": "yes"|"no"|"unclear", "summary": string, "competitors":
   },
 };
 
-const Scan = z.object({ summary: z.string().min(1), questions: z.array(z.string()).max(4) });
+const Scan = z.object({ summary: z.string().min(1), questions: upTo(z.string(), 4).default([]) });
 
 const productScanner: Worker = {
   name: 'engineer-1',
@@ -231,7 +234,7 @@ Answer from evidence and what real users say online. Cite sources.
 Shape: {"answer": string, "sources": string[]}`,
       { web: true, onStep: step },
     );
-    const a = z.object({ answer: z.string().min(1), sources: z.array(z.string()) }).parse(extractJson(reply));
+    const a = z.object({ answer: z.string().min(1), sources: upTo(z.string(), 6).default([]) }).parse(extractJson(reply));
     const out = `${a.answer}${a.sources.length ? ` Sources: ${a.sources.join(', ')}` : ''}`;
     return { summary: out, actions: [], replies: re ? [{ to: re, text: `Customer development answered: ${question}\n\n${out}` }] : [] };
   },
