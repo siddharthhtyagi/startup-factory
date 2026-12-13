@@ -5,6 +5,7 @@ import { onHypothesisSuperseded } from '../lib/coordinator/stale';
 import { ideaOf, refOf, onMarketResearch, onProductScan } from '../lib/coordinator/ideas';
 import { Critique, Hypothesis, type Channel, type Profile, type SfTaskMeta } from '../lib/domain/schemas';
 import { resolve } from 'node:path';
+import { getTarget } from '../lib/target';
 import { z } from 'zod';
 import { extractJson, type Ask } from './droid';
 import * as store from './store';
@@ -198,7 +199,7 @@ In two sentences, say what the product does today and what is missing for the id
 If the code has nothing to do with the idea, say so and describe the smallest first version worth building instead.
 Then list up to 2 questions that only real customers can answer and that would change what we build next.
 Reply with one JSON object and nothing else. Shape: {"summary": string, "questions": string[]}`,
-      { cwd: resolve('demo-product'), onStep: step },
+      { cwd: resolve(getTarget().product_path), onStep: step },
     );
     const s = Scan.parse(extractJson(reply));
     stage(3);

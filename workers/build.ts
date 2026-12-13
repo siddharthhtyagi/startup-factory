@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { onEngineeringResult, onVerification } from '../lib/coordinator/rules';
 import type { EngineeringIssue, SfTaskMeta } from '../lib/domain/schemas';
 import { runEngineering } from '../lib/engineering/engineer';
+import { getTarget } from '../lib/target';
 import { computeVerdict, trustedTestNames, type VerificationReport } from '../lib/verification/verdict';
 import { verificationSummary, verifyCandidate, writeReport } from '../lib/verification/verify';
 import { extractJson, type Ask } from './droid';
@@ -68,7 +69,7 @@ export const engineer: Worker = {
 
 /** Test names in the trusted acceptance tests of this checkout (the worker runs on main). */
 export function trustedTests(root: string): string[] {
-  const dir = join(root, 'tests', 'acceptance');
+  const dir = join(root, getTarget().acceptance_path);
   return readdirSync(dir)
     .filter((f) => f.endsWith('.test.ts'))
     .flatMap((f) => trustedTestNames(readFileSync(join(dir, f), 'utf8')));

@@ -1,4 +1,5 @@
 // #35 orchestrator for a founder's idea. deterministic: the agents propose, these rules decide what happens next
+import { getTarget } from '../target';
 import type { CreateTask } from './actions';
 
 export const MAX_QUESTIONS = 2;
@@ -32,7 +33,7 @@ export function onIdea(input: { ideaId: string; text: string; revision: string }
         domain: 'product',
         taskType: 'PRODUCT_CRITIQUE',
         capability: 'product-scan',
-        knowledgePaths: ['demo-product/'],
+        knowledgePaths: [getTarget().product_path],
         knowledgeRevision: input.revision,
         attempt: 0,
       },

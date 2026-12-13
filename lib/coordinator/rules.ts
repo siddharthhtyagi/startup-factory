@@ -8,12 +8,12 @@ import {
   type AuthorizationRef,
   type Profile,
 } from '../domain/schemas';
+import { getTarget, type Target } from '../target';
 import type { VerificationReport } from '../verification/verdict';
 import type { Action, CreateTask } from './actions';
 
 export const MAX_ATTEMPTS = 3;
 export const MAX_DEPTH = 3; // agent-proposed task chains deeper than this are refused
-export const ALLOWED_PREFIX = 'demo-product/';
 const STALE_STATUSES = new Set(['CONTRADICTED', 'REVISE']);
 
 /** Critic never reviews its own output. */
@@ -113,7 +113,7 @@ export function engineeringTask(issue: EngineeringIssue, knowledgeRevision: stri
       domain: 'engineering',
       taskType: issue.type === 'FEATURE' ? 'FEATURE' : 'BUG',
       capability: 'engineering',
-      knowledgePaths: ['demo-product/'],
+      knowledgePaths: [getTarget().product_path],
       knowledgeRevision,
       authorizationRef: issue.authorizedBy,
       attempt: issue.attempt,
@@ -162,11 +162,11 @@ export function onCritique(input: {
 }
 
 // ---------- engineering -> verify ----------
-/** Every changed path must sit under demo-product/ (no tests/, no traversal). */
-export function outOfScopePaths(changedPaths: string[]): string[] {
+/** Every changed path must sit under the target's product_path (no tests/, no traversal). */
+export function outOfScopePaths(changedPaths: string[], target: Target = getTarget()): string[] {
   return changedPaths.filter((p) => {
     const norm = p.replace(/^\.\//, '');
-    return !norm.startsWith(ALLOWED_PREFIX) || norm.split('/').includes('..');
+    return !norm.startsWith(target.product_path) || norm.split('/').includes('..');
   });
 }
 
@@ -190,7 +190,7 @@ export function onEngineeringResult(input: { issue: EngineeringIssue; sha: strin
         domain: 'verification',
         taskType: 'VERIFY',
         capability: 'verification',
-        knowledgePaths: ['tests/acceptance/'],
+        knowledgePaths: [getTarget().acceptance_path],
         knowledgeRevision: input.sha,
         authorizationRef: issue.authorizedBy,
         attempt: issue.attempt,

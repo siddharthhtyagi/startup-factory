@@ -1,6 +1,11 @@
 ---
 id: company
 synthetic: true
+target:
+  repo: siddharthhtyagi/startup-factory
+  product_path: demo-product/
+  acceptance_path: tests/acceptance/
+  integration_branch: product
 ---
 # Incident Desk (demo company)
 
