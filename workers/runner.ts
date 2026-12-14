@@ -136,7 +136,7 @@ export async function runOne(b: Board, worker: Worker, ask: Ask): Promise<boolea
       }
     }
     const { summary, actions, replies, state } = outcome!;
-    await apply(sf, actions, ref);
+    await apply(sf, actions, ref, { parentTaskId: claim.task.id });
     if (state) await sf.label(claim.task.id, { set: { state } }).catch((e) => console.warn('state label failed', e.message));
     stage(stages.length - 1);
     // the board caps a task result at 1000 characters, so long text goes on the thread in full

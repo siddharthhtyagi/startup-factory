@@ -5,7 +5,8 @@ import { registerSfTaskSchema, SF_TASK_ID } from '../lib/domain/sf-task-schema';
 import { SfTaskMeta } from '../lib/domain/schemas';
 import { onMerged } from '../lib/coordinator/merge';
 import { mergeIntoIntegration } from '../lib/engineering/merge-git';
-import { issues, saveIssue } from './store';
+import { guardTasks, limitsFromEnv, type OpenTask } from '../lib/coordinator/budget';
+import { issues, ledger, saveIssue, saveLedger } from './store';
 
 export type Handle = ReturnType<Board['as']>;
 
@@ -48,9 +49,60 @@ export async function createTask(sf: Handle, a: Omit<CreateTask, 'kind'>, ref?: 
   return task;
 }
 
-export async function apply(sf: Handle, actions: Action[], ref?: string) {
+const DONE = new Set(['completed', 'cancelled', 'failed']);
+
+// open tasks on the work channels, for duplicate checks (#68)
+export async function openTasks(sf: Handle): Promise<OpenTask[]> {
+  const out: OpenTask[] = [];
+  for (const channel of ['customer-development', 'product-development', 'verification'] as const) {
+    const { tasks } = await sf.tasks.list({ channel });
+    for (const { message: m } of tasks) {
+      if (DONE.has(m.task?.state ?? '')) continue;
+      let hypothesis: string | undefined;
+      try {
+        const ref = readMeta(m.text).authorizationRef;
+        if (ref) hypothesis = `${ref.hypothesisId}v${ref.version}`;
+      } catch { /* task without sf-task data */ }
+      const labels = (m.labels ?? {}) as Record<string, string>;
+      out.push({ id: m.id, capability: labels.capability ?? '', text: m.text, ref: m.text.match(/^REF: (\S+)/m)?.[1], hypothesis });
+    }
+  }
+  return out;
+}
+
+/**
+ * Runs the coordinator's actions. Tasks first pass the budget guard (#68): per-idea task and
+ * cost caps, a daily cost cap, depth on agent-proposed tasks, near-duplicate merging, loops.
+ */
+export async function apply(sf: Handle, proposed: Action[], ref?: string, ctx: { parentTaskId?: string } = {}) {
+  let actions = proposed;
+  let saved = ledger();
+  if (proposed.some((a) => a.kind === 'createTask')) {
+    const g = guardTasks({
+      actions: proposed,
+      ref,
+      parentTaskId: ctx.parentTaskId,
+      openTasks: await openTasks(sf),
+      ledger: saved,
+      today: new Date().toISOString().slice(0, 10),
+      limits: limitsFromEnv(process.env),
+    });
+    saved = g.ledger;
+    saveLedger(saved);
+    for (const o of g.outcomes) if (o.outcome !== 'created') console.log(`guard ${o.outcome} ${o.id}${o.into ? ` into ${o.into}` : ''}${o.reason ? `: ${o.reason}` : ''}`);
+    actions = g.actions;
+  }
+  // the guard knows tasks by their idempotency key; the Board gives them msg_ ids
+  const boardId = new Map<string, string>();
   for (const a of actions) {
-    if (a.kind === 'createTask') await createTask(sf, a, ref);
+    if (a.kind === 'createTask') {
+      const task = await createTask(sf, a, ref);
+      boardId.set(a.id, task.id);
+      if (a.id in saved.depth) {
+        saved.depth[task.id] = saved.depth[a.id];
+        saveLedger(saved);
+      }
+    } else if (a.kind === 'noteOnTask') await sf.reply(boardId.get(a.taskId) ?? a.taskId, a.text.slice(0, 3500));
     else if (a.kind === 'upsertIssue') saveIssue(a.issue);
     else if (a.kind === 'blockTask') await sf.tasks.block(a.taskId, a.reason);
     else if (a.kind === 'unblockTask') await sf.tasks.unblock(a.taskId);
