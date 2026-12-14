@@ -6,6 +6,7 @@
   "description": "Tiny retail-incident module. The only folder Factory may modify.",
   "engines": { "node": ">=22.18" },
   "scripts": {
-    "test": "node --test \"src/**/*.test.ts\""
+    "test": "node --test \"src/**/*.test.ts\"",
+    "build": "node src/releaseCheck.ts"
   }
 }
