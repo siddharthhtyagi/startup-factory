@@ -81,12 +81,12 @@ function Hero({ compact = false, hasIdea = false, projects = [] }: { compact?: b
   );
 }
 
-// #81 judges need a finished run in under a minute; ideas typed here are public on /done
+// #81 judges need a finished run in under a minute; /done lists only this browser's ideas
 function DemoLinks() {
   const demoRef = process.env.SF_DEMO_REF?.trim();
   return (
     <p className="mt-3 text-center text-xs text-zinc-500">
-      Demo: ideas you submit are visible to others on this site.
+      Your ideas are listed only in this browser; anyone with an idea's link can open it.
       {demoRef && (
         <>
           {' '}
