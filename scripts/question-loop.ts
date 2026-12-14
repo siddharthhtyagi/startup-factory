@@ -1,4 +1,4 @@
-// #41 product → customer question loop, live on the Board:
+// #41 product → customer question loop, live on the Board, then #76 the build:
 // product scans an idea and asks customer development; its next task (product-plan) waits on the Board (needs)
 // until every question is answered, then resumes with the answers. Prints each state change as proof.
 // run: npm run question-loop -- "your idea"   (SF_BOARD_NAME picks the board)
@@ -39,5 +39,10 @@ while (await runOne(b, by('customer-question'), askDroid)) log(`customer develop
 
 const resumed = await runOne(b, by('product-plan'), askDroid);
 log(`after ${answered} answers, engineer-1 ${resumed ? 'claimed and completed product-plan' : 'found nothing to claim'}. product-plan task: ${await planState()}`);
+// #76 the plan is not the end: engineer-1 builds it with Factory in builds/<ref>/ on its own branch
+const built = await runOne(b, by('idea-build'), askDroid);
+const { tasks: product } = await b.as('orchestrator').tasks.list({ channel: 'product-development' });
+const build = product.map((t) => t.message).find((m) => m.text.includes(`REF: ${ref}`) && /^Build the first version/.test(m.text));
+log(`engineer-1 ${built ? 'claimed the build' : 'found no build to claim'}. build task: ${build ? `${build.task?.state} (${build.id})` : 'not created'}`);
 log(`dashboard: /?idea=${ref}`);
 process.exit(0);

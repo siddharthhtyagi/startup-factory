@@ -109,6 +109,26 @@ export function onProductScan(input: { ideaId: string; idea: string; questions: 
   return [...questions, plan];
 }
 
+/** #76 every idea gets built: its own folder, so ideas never touch each other's code */
+export const buildPath = (ideaId: string) => `builds/${ideaId.replace(/[^\w.-]+/g, '-')}/`;
+
+/** #76 once product has a plan, engineering builds its first version from it */
+export function onPlan(input: { ideaId: string; idea: string; plan: string; revision: string; planTaskId: string }): CreateTask[] {
+  const plan = input.plan.trim();
+  if (!plan) return [];
+  return [
+    task({
+      id: `idea-build:${input.ideaId}`,
+      channel: 'product-development',
+      text: `Build the first version in ${buildPath(input.ideaId)}\n\nPlan: ${plan}${tail(input.ideaId, input.idea, `\nRE: ${input.planTaskId}`)}`,
+      labels: { capability: 'idea-build', step: 'build' },
+      meta: meta('product', 'FEATURE', 'idea-build', input.revision, [buildPath(input.ideaId)]),
+    }),
+  ];
+}
+
+export const planOf = (text: string) => text.match(/\nPlan: ([\s\S]*?)(?=\n\nREF: |$)/)?.[1]?.trim() ?? '';
+
 // tasks carry the idea as REF and IDEA lines, so any worker can follow the thread of one idea
 export const ideaOf = (text: string) => text.match(/\nIDEA: ([\s\S]*?)(?=\nRE: |\n\n```|$)/)?.[1]?.trim() ?? '';
 export const refOf = (text: string) => text.match(/^REF: (\S+)/m)?.[1] ?? `idea-${Date.now().toString(36)}`;

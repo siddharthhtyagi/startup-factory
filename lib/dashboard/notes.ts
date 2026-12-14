@@ -52,6 +52,7 @@ const WORKER: Record<string, string> = {
   'customer-critique': 'customer-critic-1',
   'product-scan': 'engineer-1',
   'product-plan': 'engineer-1',
+  'idea-build': 'engineer-1',
   engineering: 'engineer-1',
   'product-critique': 'product-critic-1',
   verification: 'verifier-1',

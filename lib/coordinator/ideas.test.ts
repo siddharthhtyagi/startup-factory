@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { focusOf, ideaOf, onIdea, onMarketResearch, onProductScan, refOf } from './ideas';
+import { buildPath, focusOf, ideaOf, onIdea, onMarketResearch, onPlan, onProductScan, planOf, refOf } from './ideas';
 
 describe('idea orchestrator', () => {
   const tasks = onIdea({ ideaId: 'idea-1', text: 'incident tracker for retail', revision: 'abc' });
@@ -46,5 +46,21 @@ describe('#41 product waits for customer answers', () => {
   });
   it('no questions, no waiting task', () => {
     expect(onProductScan({ ideaId: 'i', idea: 'x', questions: [' '], revision: 'r', scanTaskId: 's' })).toEqual([]);
+  });
+});
+
+describe('#76 a plan turns into a build', () => {
+  it('posts one idea-build task for engineering, scoped to the idea\'s own folder', () => {
+    const [t, ...rest] = onPlan({ ideaId: 'loop-x', idea: 'Shared incident inbox', plan: 'A list with a\nreviewed toggle', revision: 'r', planTaskId: 'msg_plan' });
+    expect(rest).toEqual([]);
+    expect(t).toMatchObject({ id: 'idea-build:loop-x', channel: 'product-development', labels: { capability: 'idea-build' } });
+    expect(t.meta?.knowledgePaths).toEqual(['builds/loop-x/']);
+    expect(planOf(t.text)).toBe('A list with a\nreviewed toggle');
+    expect(refOf(t.text)).toBe('loop-x');
+    expect(ideaOf(t.text)).toBe('Shared incident inbox');
+  });
+  it('builds nothing from an empty plan, and keeps folder names safe', () => {
+    expect(onPlan({ ideaId: 'i', idea: 'x', plan: '  ', revision: 'r', planTaskId: 'p' })).toEqual([]);
+    expect(buildPath('idea/../x y')).toBe('builds/idea-..-x-y/');
   });
 });

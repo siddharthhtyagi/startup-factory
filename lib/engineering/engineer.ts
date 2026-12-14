@@ -63,6 +63,7 @@ export async function runEngineering(opts: {
   push?: boolean; // default true
   remote?: string; // default origin
   keepWorktree?: boolean;
+  productPath?: string; // #76 repo-relative folder the agent may change, "a/b/"; default the target's product_path
 }): Promise<EngineeringResult> {
   const { repoRoot, taskId, prompt, agent = factoryAgent, push = true, remote = 'origin' } = opts;
   const wt = createWorktree(repoRoot, taskId, opts.base ?? `${remote}/main`);
@@ -71,7 +72,10 @@ export async function runEngineering(opts: {
     return { ok: false, branch: wt.branch, reason, changedPaths };
   };
   try {
-    await agent(join(wt.dir, productDir(getTarget())), prompt);
+    const scope = { ...getTarget(), product_path: opts.productPath ?? getTarget().product_path };
+    const cwd = join(wt.dir, productDir(scope));
+    mkdirSync(cwd, { recursive: true }); // a new idea's folder does not exist yet
+    await agent(cwd, prompt);
 
     // Trusted commit. Anything the agent left anywhere in the worktree is included, so it is
     // seen by the scope check rather than silently dropped.
@@ -80,8 +84,8 @@ export async function runEngineering(opts: {
     git(wt.dir, [...COMMITTER, 'commit', '-q', '--no-verify', '-m', `sf(${taskId}): candidate by engineer-1`]);
 
     const changedPaths = git(wt.dir, ['diff', '--name-only', wt.baseSha, 'HEAD']).split('\n').filter(Boolean);
-    const bad = outOfScopePaths(changedPaths);
-    if (bad.length) return reject(`out of scope: ${bad.join(', ')} (only ${getTarget().product_path} may change)`, changedPaths);
+    const bad = outOfScopePaths(changedPaths, scope);
+    if (bad.length) return reject(`out of scope: ${bad.join(', ')} (only ${scope.product_path} may change)`, changedPaths);
 
     const sha = git(wt.dir, ['rev-parse', 'HEAD']);
     if (push) git(wt.dir, ['push', '-q', remote, `${wt.branch}:refs/heads/${wt.branch}`]);

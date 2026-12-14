@@ -8,6 +8,7 @@ export const STAGES: Record<string, string[]> = {
   'product-strategy': ['Picked up', 'Read what customer dev knows', 'Sketch product bets', 'Find the riskiest assumptions', 'Send them to customer dev'],
   'product-scan': ['Picked up', 'Read what customer dev knows', 'Read the code', 'Plan the first version', 'Send questions to customer dev'],
   'product-plan': ['Picked up: every answer is in', 'Read customer development\'s answers', 'Plan the first version', 'Ready to build'],
+  'idea-build': ['Picked up', 'Read the plan', 'Factory writes the code in its own folder', 'Pushed to its own branch'],
   'customer-question': ['Picked up', 'Read what both teams know', 'Research the answer', 'Reply to product dev'],
   'customer-research': ['Picked up', 'Read the evidence', 'Write the hypothesis and a feature', 'Hand to the critic'],
   'customer-critique': ['Picked up', 'Check the hypothesis against the evidence', 'Give a verdict', 'Open a feature or ask the founder'],
