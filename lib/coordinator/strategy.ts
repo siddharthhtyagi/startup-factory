@@ -45,7 +45,7 @@ export function onStrategy(input: { taskId: string; hypothesisId: string; rec: u
     id: `strategy-rec:${input.taskId}`,
     subject: { hypothesisId: input.hypothesisId, issueId: r.affectedIssues[0] },
     text:
-      `Strategy for ${input.hypothesisId} (strategist-1): ${r.recommendation}. ${r.rationale}\n` +
+      `Strategy for ${input.hypothesisId} (strategist-1): ${r.recommendation}.\n${r.rationale}\n` +
       `For: ${r.supportingEvidenceIds.join(', ')}. Against: ${r.contradictingEvidenceIds.join(', ')}.\n` +
       (r.alternatives.length ? `Alternatives: ${r.alternatives.join(' | ')}.\n` : '') +
       (r.affectedIssues.length ? `Affects: ${r.affectedIssues.join(', ')}.\n` : '') +
