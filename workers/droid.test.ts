@@ -1,0 +1,13 @@
+import { describe, expect, it } from 'vitest';
+import { describeTool, sourcesOf } from './droid';
+
+describe('#54 sources from web tools', () => {
+  it('lists the pages a search returned, without assets or search pages, at most 4', () => {
+    const content = 'Results: https://www.reddit.com/r/restaurantowners/comments/1/tips/, https://a.com/x.png, https://www.google.com/search?q=x https://b.com/a https://c.com/b https://d.com/c https://e.com/d';
+    expect(sourcesOf('WebSearch', content)).toEqual(['https://www.reddit.com/r/restaurantowners/comments/1/tips/', 'https://b.com/a', 'https://c.com/b', 'https://d.com/c']);
+    expect(sourcesOf('Read', content)).toEqual([]);
+  });
+  it('names the query even when the search input uses another key', () => {
+    expect(describeTool('WebSearch', { search_term: 'tip pool software complaints' })).toBe('Searching the web: tip pool software complaints');
+  });
+});

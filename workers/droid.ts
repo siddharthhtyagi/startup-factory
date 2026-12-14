@@ -18,6 +18,8 @@ export const askDroid: Ask = async (prompt, opts = {}) => {
     for await (const msg of session.stream(prompt)) {
       if (msg.type === DroidMessageType.Assistant) text += msg.text;
       if (msg.type === DroidMessageType.ToolCall) opts.onStep?.(describeTool(msg.name, msg.input));
+      // #54 the sites a search or read actually returned, so the founder can check the sources
+      if (msg.type === DroidMessageType.ToolResult && !msg.isError) sourcesOf(msg.toolName, msg.content).forEach((u) => opts.onStep?.(`Found: ${u}`));
       if (msg.type === DroidMessageType.Result && !msg.success) throw new Error(msg.error?.message ?? msg.subtype);
     }
     return text;
@@ -34,9 +36,20 @@ export function describeTool(name: string, input: unknown) {
   const raw = JSON.stringify(input ?? {});
   const inner = raw.match(/\b(WebSearch|FetchUrl|Read|LS|Grep|Glob)\b/)?.[1];
   const tool = name === 'Script' && inner ? inner : name;
-  const arg = raw.match(/\\?"(?:query|url|file_path|path|pattern)\\?"\s*:\s*\\?"([^"\\]{3,160})/)?.[1] ?? raw.match(/https?:\/\/[^\s"'\\]+/)?.[0];
+  const arg = raw.match(/\\?"(?:query|url|file_path|path|pattern)\\?"\s*:\s*\\?"([^"\\]{3,160})/)?.[1] ?? raw.match(/https?:\/\/[^\s"'\\]+/)?.[0] ?? (tool === 'WebSearch' ? firstString(input) : undefined);
   if (tool === 'Script' && !arg) return 'Running a research script';
   return `${LABEL[tool] ?? tool}${arg ? `: ${arg.slice(0, 120)}` : ''}`;
+}
+
+const firstString = (v: unknown): string | undefined =>
+  typeof v === 'string' ? (v.trim().length > 2 ? v.trim() : undefined) : Array.isArray(v) ? v.map(firstString).find(Boolean) : v && typeof v === 'object' ? Object.values(v).map(firstString).find(Boolean) : undefined;
+
+/** up to 4 distinct page urls from a web search or page read (search engines and assets are not sources) */
+export function sourcesOf(toolName: string, content: unknown): string[] {
+  if (!/WebSearch|FetchUrl|Script/.test(toolName)) return [];
+  const urls = (JSON.stringify(content ?? '').match(/https?:\/\/[^\s"'\\)<>\]]+/g) ?? []).map((u) => u.replace(/[.,;]+$/, ''));
+  const keep = urls.filter((u) => !/\.(png|jpe?g|gif|svg|webp|ico|css|js)(\?|$)/i.test(u) && !/(google|bing|duckduckgo)\.com\/search/.test(u));
+  return [...new Set(keep)].slice(0, 4);
 }
 
 // models sometimes wrap json in prose or a code fence
