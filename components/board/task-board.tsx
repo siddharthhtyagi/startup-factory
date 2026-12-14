@@ -1,7 +1,6 @@
 'use client';
 
 import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
-import { ArrowRight } from 'lucide-react';
 import { useState } from 'react';
 import type { BoardView } from '@/lib/dashboard/notes';
 import { cn } from '@/lib/utils';
@@ -12,42 +11,9 @@ import { COLUMNS, TEAM } from './theme';
 export function TaskBoard({ view }: { view: BoardView }) {
   const [openId, setOpenId] = useState<string | null>(null);
   const open = view.notes.find((n) => n.id === openId) ?? null;
-  const working = new Set(view.notes.filter((n) => n.column === 'doing').map((n) => n.team));
 
   return (
     <div className="space-y-6">
-      {/* the two teams and what they handed each other */}
-      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-black/5 bg-white/70 p-3 backdrop-blur">
-        {(['customer', 'product'] as const).map((team, i) => (
-          <div key={team} className="flex items-center gap-3">
-            {i === 1 && <SyncArrows count={view.handoffs.length} />}
-            <span className={cn('inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-sm font-medium', TEAM[team].chip)}>
-              {working.has(team) && <span className="size-2 animate-pulse rounded-full bg-current" />}
-              {TEAM[team].label}
-            </span>
-          </div>
-        ))}
-        <div className="flex min-w-0 basis-full gap-2 overflow-x-auto sm:ml-auto sm:flex-1 sm:basis-auto sm:justify-end">
-          <AnimatePresence initial={false}>
-            {view.handoffs.slice(-3).map((h) => (
-              <motion.button
-                key={h.id}
-                layout
-                initial={{ opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                onClick={() => setOpenId(h.id)}
-                className="inline-flex max-w-80 shrink-0 items-center gap-1.5 rounded-full border bg-white px-3 py-1 text-xs whitespace-nowrap text-zinc-600 hover:border-zinc-400"
-              >
-                <span className="font-medium">{TEAM[h.from].label}</span>
-                <ArrowRight className="size-3" />
-                <span className="font-medium">{TEAM[h.to].label}</span>
-                <span className="truncate text-zinc-400">{h.title}</span>
-              </motion.button>
-            ))}
-          </AnimatePresence>
-        </div>
-      </div>
-
       <AgentsNow agents={view.agents} ref_={view.ref} onOpen={setOpenId} />
 
       <LayoutGroup>
@@ -82,15 +48,6 @@ export function TaskBoard({ view }: { view: BoardView }) {
 
       <NoteDrawer note={open} onClose={() => setOpenId(null)} />
     </div>
-  );
-}
-
-function SyncArrows({ count }: { count: number }) {
-  return (
-    <span className="inline-flex flex-col items-center text-zinc-400" title={`${count} handoffs between the teams`}>
-      <ArrowRight className="size-3.5" />
-      <ArrowRight className="size-3.5 rotate-180" />
-    </span>
   );
 }
 
