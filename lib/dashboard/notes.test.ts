@@ -94,8 +94,18 @@ describe('visible', () => {
 
 describe('agents', () => {
   it('lists every worker profile, the ones holding a claim first, with what they hold', () => {
-    const roster = agents([t({ id: 'a', text: 'Answer the question\nREF: x', state: 'claimed', claimedBy: 'researcher-2' }), t({ id: 'b', state: 'completed', claimedBy: null })]);
-    expect(roster[0]).toEqual({ name: 'researcher-2', team: 'customer', task: { id: 'a', title: 'Answer the question', ref: 'x' } });
+    const roster = agents([
+      t({ id: 'a', text: 'Answer the question\nREF: x', state: 'claimed', claimedBy: 'researcher-2', labels: { capability: 'customer-question' } }),
+      t({ id: 'b', state: 'completed', claimedBy: null }),
+    ]);
+    expect(roster[0]).toEqual({
+      name: 'researcher-2',
+      team: 'customer',
+      jobs: ['answering product questions'],
+      task: { id: 'a', title: 'Answer the question', ref: 'x', job: 'answering product questions' },
+    });
+    // one name, several jobs: the UI says which one it is on
+    expect(roster.find((r) => r.name === 'engineer-1')?.jobs).toEqual(expect.arrayContaining(['planning the first version', 'building the first version']));
     expect(roster.filter((r) => r.task)).toHaveLength(1);
     expect(roster.map((r) => r.name)).toContain('strategist-1');
   });
