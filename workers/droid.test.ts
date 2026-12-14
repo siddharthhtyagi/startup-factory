@@ -7,6 +7,11 @@ describe('#54 sources from web tools', () => {
     expect(sourcesOf('WebSearch', content)).toEqual(['https://www.reddit.com/r/restaurantowners/comments/1/tips/', 'https://b.com/a', 'https://c.com/b', 'https://d.com/c']);
     expect(sourcesOf('Read', content)).toEqual([]);
   });
+  it('reads the real query out of a research script, not its tool discovery', () => {
+    const code = 'await tools.ToolSearch({query:"select:tools.WebSearch,tools.FetchUrl"}); const r = await tools.WebSearch({query:"tip pool disputes reddit"});';
+    expect(describeTool('Script', { code })).toBe('Searching the web: tip pool disputes reddit');
+    expect(describeTool('Script', { code: 'await tools.FetchUrl({url:"https://7shifts.com/blog/tips"})' })).toBe('Reading: https://7shifts.com/blog/tips');
+  });
   it('names the query even when the search input uses another key', () => {
     expect(describeTool('WebSearch', { search_term: 'tip pool software complaints' })).toBe('Searching the web: tip pool software complaints');
   });

@@ -33,11 +33,17 @@ export const askDroid: Ask = async (prompt, opts = {}) => {
 // some models call tools through a Script tool, so look inside its input for the real call
 const LABEL: Record<string, string> = { WebSearch: 'Searching the web', FetchUrl: 'Reading', Read: 'Reading file', LS: 'Listing folder', Grep: 'Searching code', Glob: 'Finding files' };
 export function describeTool(name: string, input: unknown) {
-  const raw = JSON.stringify(input ?? {});
-  const inner = raw.match(/\b(WebSearch|FetchUrl|Read|LS|Grep|Glob)\b/)?.[1];
+  let raw = JSON.stringify(input ?? {});
+  // inside a Script, look only at the real web or file call, not tool discovery
+  const call = raw.match(/tools\.(WebSearch|FetchUrl|Read|LS|Grep|Glob)\s*\(/);
+  if (name === 'Script' && call) raw = raw.slice(call.index);
+  const inner = call?.[1] ?? raw.match(/\b(WebSearch|FetchUrl|Read|LS|Grep|Glob)\b/)?.[1];
   const tool = name === 'Script' && inner ? inner : name;
-  const arg = raw.match(/\\?"(?:query|url|file_path|path|pattern)\\?"\s*:\s*\\?"([^"\\]{3,160})/)?.[1] ?? raw.match(/https?:\/\/[^\s"'\\]+/)?.[0] ?? (tool === 'WebSearch' ? firstString(input) : undefined);
-  if (tool === 'Script' && !arg) return 'Running a research script';
+  const arg =
+    raw.match(/\\?"?\b(?:query|url|file_path|path|pattern)\\?"?\s*:\s*\\?["'`]([^"'`\\]{3,160})/)?.[1] ??
+    raw.match(/https?:\/\/[^\s"'\\]+/)?.[0] ??
+    (tool === 'WebSearch' && name !== 'Script' ? firstString(input) : undefined);
+  if (tool === 'Script') return 'Running a research script';
   return `${LABEL[tool] ?? tool}${arg ? `: ${arg.slice(0, 120)}` : ''}`;
 }
 
