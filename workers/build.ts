@@ -10,7 +10,8 @@ import { ProductDecision, ProductReview } from '../lib/domain/schemas';
 import { z } from 'zod';
 import type { EngineeringIssue, SfTaskMeta } from '../lib/domain/schemas';
 import { runEngineering } from '../lib/engineering/engineer';
-import { getTarget } from '../lib/target';
+import { getTarget, repoUrl } from '../lib/target';
+import { buildPassed, buildTestLine, testBuild } from '../lib/verification/build-test';
 import { buildPath, ideaOf, planOf, refOf } from '../lib/coordinator/ideas';
 import { computeVerdict, trustedTestNames, type VerificationReport } from '../lib/verification/verdict';
 import { verificationSummary, verifyCandidate, writeReport } from '../lib/verification/verify';
@@ -109,10 +110,13 @@ export const ideaBuilder: Worker = {
     if (!r.ok) throw new Error(r.reason);
     stage(3);
     r.changedPaths.slice(0, 8).forEach((p) => step(`wrote ${p}`));
-    return {
-      summary: `Built the first version: ${r.changedPaths.length} files in ${buildPath(ref)} on ${r.branch} @ ${r.sha.slice(0, 7)}. See every line: ${compareUrl(r.branch)}`,
-      actions: [],
-    };
+    stage(4);
+    step('Running its tests in a Vercel Sandbox');
+    const t = await testBuild({ repoUrl: repoUrl(getTarget()), branch: r.branch, dir: buildPath(ref).replace(/\/$/, '') });
+    const built = `Built the first version: ${r.changedPaths.length} files in ${buildPath(ref)} on ${r.branch} @ ${r.sha.slice(0, 7)}. ${buildTestLine(t)} See every line: ${compareUrl(r.branch)}`;
+    // a build whose tests fail or never ran is not done: it fails, so it lands in "Needs you"
+    if (!buildPassed(t)) throw new Error(`${built}\n\n${t.output.slice(-1500)}`);
+    return { summary: built, actions: [] };
   },
 };
 
