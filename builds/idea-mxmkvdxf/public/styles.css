@@ -1,0 +1,37 @@
+:root {
+  --ink: #1d2733;
+  --muted: #5b6673;
+  --accent: #c2410c;
+  --line: #e3ddd5;
+  --bg: #fbf8f4;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: var(--ink);
+  background: var(--bg);
+}
+body { margin: 0; line-height: 1.5; }
+header, main, footer { max-width: 960px; margin: 0 auto; padding: 1rem 1.25rem; }
+h1 { margin: 1rem 0 0.25rem; font-size: 2rem; }
+.lede, .sub, .location, footer { color: var(--muted); }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.25rem; }
+.card { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 1.25rem; display: flex; flex-direction: column; }
+.card h2 { margin: 0; }
+.card .actions { margin-top: auto; }
+.compare { border-collapse: collapse; width: 100%; margin: 0.75rem 0; }
+.compare th, .compare td { text-align: left; padding: 0.35rem 0.5rem; border-bottom: 1px solid var(--line); }
+.compare caption { text-align: left; font-weight: 600; padding-bottom: 0.25rem; }
+.badge { font-size: 0.75rem; background: #fff1e6; color: var(--accent); border-radius: 999px; padding: 0.05rem 0.5rem; }
+.fresh { font-weight: 600; }
+.actions { display: flex; flex-wrap: wrap; gap: 0.5rem; padding-top: 0.5rem; }
+button { font: inherit; border: 0; border-radius: 8px; padding: 0.6rem 1rem; background: var(--accent); color: #fff; cursor: pointer; }
+button.secondary { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+button:focus-visible, input:focus-visible { outline: 3px solid #fdba74; outline-offset: 2px; }
+fieldset { border: 1px solid var(--line); border-radius: 10px; margin: 0 0 1rem; background: #fff; }
+legend { font-weight: 600; padding: 0 0.25rem; }
+.choices { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; }
+.choices label { cursor: pointer; }
+.req { font-weight: 400; color: var(--muted); }
+.error { color: #b91c1c; min-height: 1.5em; }
+.decision { font-size: 1.15rem; font-weight: 600; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; }
+details { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 0.75rem 1rem; margin-bottom: 0.75rem; }
+a { color: var(--accent); word-break: break-all; }

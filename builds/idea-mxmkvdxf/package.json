@@ -1,0 +1,10 @@
+{
+  "name": "fish-pizza-smoke-test",
+  "version": "0.1.0",
+  "private": true,
+  "description": "One-page smoke test for fish pizza demand",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  }
+}

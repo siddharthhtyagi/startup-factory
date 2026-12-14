@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fish Pizza Test Kitchen: reserve a pizza</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header>
+    <h1>Fish Pizza Test Kitchen</h1>
+    <p class="lede">Two fish pizzas, one test location, for a few weeks only. Reserve one and tell us what you think.</p>
+  </header>
+
+  <main>
+    <section id="offer" aria-label="Pizzas">
+      <div class="cards">
+        <article class="card" id="card-tuna">
+          <h2>Tuna &amp; onion</h2>
+          <p class="sub">Tonno e cipolla style, on our normal crust. Hard to find around here, so we are making it.</p>
+          <table class="compare" aria-label="Protein per slice, tuna versus plain cheese">
+            <thead><tr><th>Per slice (approx.)</th><th>Tuna &amp; onion</th><th>Plain cheese</th></tr></thead>
+            <tbody>
+              <tr><td>Protein</td><td><strong>16 g</strong></td><td>12 g</td></tr>
+              <tr><td>Calories</td><td>290</td><td>285</td></tr>
+            </tbody>
+          </table>
+          <div class="actions">
+            <button type="button" data-variant="tuna">Reserve tuna &amp; onion</button>
+            <button type="button" class="secondary" data-variant="cheese">Reserve plain cheese instead</button>
+          </div>
+        </article>
+
+        <article class="card" id="card-salmon">
+          <h2>Salmon-crust pizza</h2>
+          <p class="sub">The crust is made from salmon, not flour. Low-carb, high-protein, for keto eaters.</p>
+          <table class="compare" aria-label="Estimated nutrition per slice, salmon crust">
+            <thead><tr><th>Per slice</th><th>Salmon crust</th></tr></thead>
+            <tbody>
+              <tr><td>Protein</td><td><strong>22 g</strong> <span class="badge">estimated</span></td></tr>
+              <tr><td>Carbs</td><td><strong>3 g</strong> <span class="badge">estimated</span></td></tr>
+            </tbody>
+          </table>
+          <p class="fresh">Baked fresh when you order. Never frozen, never reheated.</p>
+          <div class="actions">
+            <button type="button" data-variant="salmon">Pre-order salmon crust</button>
+          </div>
+        </article>
+      </div>
+      <p class="location">Test location: one shop only. Pickup or local delivery within a few miles.</p>
+    </section>
+
+    <section id="order" hidden aria-labelledby="order-title">
+      <h2 id="order-title">Reserve: <span id="order-variant"></span></h2>
+      <form id="order-form" novalidate>
+        <fieldset>
+          <legend>How do you want it?</legend>
+          <div class="choices" data-field="channel"></div>
+        </fieldset>
+        <fieldset>
+          <legend>What would you pay for it?</legend>
+          <div class="choices" data-field="priceTier"></div>
+        </fieldset>
+        <fieldset>
+          <legend>Why did you pick this one? <span class="req">(required)</span></legend>
+          <div class="choices" data-field="reason"></div>
+        </fieldset>
+        <fieldset>
+          <legend>What worries you most about it? <span class="req">(required)</span></legend>
+          <div class="choices" data-field="worry"></div>
+        </fieldset>
+        <p class="error" id="order-error" role="alert"></p>
+        <div class="actions">
+          <button type="submit">Reserve</button>
+          <button type="button" class="secondary" id="order-cancel">Back</button>
+        </div>
+      </form>
+    </section>
+
+    <section id="confirm" hidden aria-live="polite">
+      <h2>You're on the list</h2>
+      <p id="confirm-text"></p>
+      <p>In 2 to 4 weeks we will ask one more question: would you order it again? Keep this link to answer:</p>
+      <p><a id="confirm-link" href="#"></a></p>
+      <button type="button" class="secondary" id="confirm-again">Reserve another</button>
+    </section>
+
+    <section id="followup" hidden aria-labelledby="followup-title">
+      <h2 id="followup-title">Would you order it again?</h2>
+      <p id="followup-text"></p>
+      <form id="followup-form" novalidate>
+        <fieldset>
+          <legend>Would you order it again?</legend>
+          <div class="choices" data-field="repeat"></div>
+        </fieldset>
+        <p class="error" id="followup-error" role="alert"></p>
+        <button type="submit">Send answer</button>
+      </form>
+      <p id="followup-done" hidden>Thanks. That's all we needed.</p>
+    </section>
+
+    <section id="results" hidden aria-labelledby="results-title">
+      <h2 id="results-title">Test results</h2>
+      <p id="results-decision" class="decision"></p>
+      <div id="results-body"></div>
+      <p><a href="/api/orders.csv">Download every order as CSV</a></p>
+    </section>
+  </main>
+
+  <footer>
+    <p>This is a demand test. We have not built a frozen product, packaging or subscription. Nutrition figures are approximate.</p>
+    <p><a href="/?view=results">Results</a></p>
+  </footer>
+  <script src="/app.js"></script>
+</body>
+</html>
