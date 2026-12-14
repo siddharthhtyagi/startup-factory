@@ -39,8 +39,13 @@ export function describeTool(name: string, input: unknown) {
   if (name === 'Script' && call) raw = raw.slice(call.index);
   const inner = call?.[1] ?? raw.match(/\b(WebSearch|FetchUrl|Read|LS|Grep|Glob)\b/)?.[1];
   const tool = name === 'Script' && inner ? inner : name;
+  // a research script loops over its own list of queries: name those, never the code
+  if (name === 'Script' && tool === 'WebSearch') {
+    const qs = queriesIn(input);
+    if (qs.length) return `Searching the web: ${qs.slice(0, 3).join(' · ')}`.slice(0, 240);
+  }
   const arg =
-    raw.match(/\\?"?\b(?:query|url|file_path|path|pattern)\\?"?\s*:\s*\\?["'`]([^"'`\\]{3,160})/)?.[1] ??
+    raw.match(/\\?"?\b(?:query|url|file_path|path|pattern)\\?"?\s*:\s*\\?["'`](?!select:)([^"'`\\]{3,160})/)?.[1] ??
     raw.match(/https?:\/\/[^\s"'\\]+/)?.[0] ??
     (tool === 'WebSearch' && name !== 'Script' ? firstString(input) : undefined);
   if (tool === 'Script') return 'Running a research script';
@@ -49,6 +54,18 @@ export function describeTool(name: string, input: unknown) {
 
 const firstString = (v: unknown): string | undefined =>
   typeof v === 'string' ? (v.trim().length > 2 ? v.trim() : undefined) : Array.isArray(v) ? v.map(firstString).find(Boolean) : v && typeof v === 'object' ? Object.values(v).map(firstString).find(Boolean) : undefined;
+
+/** the plain-language search strings in a script: quoted, several words, no code, no tool names */
+export function queriesIn(input: unknown): string[] {
+  const texts: string[] = [];
+  const walk = (v: unknown): void => {
+    if (typeof v === 'string') texts.push(v);
+    else if (v && typeof v === 'object') Object.values(v).forEach(walk);
+  };
+  walk(input);
+  const strs = texts.flatMap((t) => [...t.matchAll(/(["'`])([^"'`\n]{6,140})\1/g)].map((m) => m[2].trim()));
+  return [...new Set(strs.filter((q) => /\s/.test(q) && !/^https?:|select:|tools\.|[{}();=]|=>/.test(q)))];
+}
 
 /** up to 4 distinct page urls from a web search or page read (search engines and assets are not sources) */
 export function sourcesOf(toolName: string, content: unknown): string[] {

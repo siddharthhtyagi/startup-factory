@@ -16,3 +16,11 @@ describe('#54 sources from web tools', () => {
     expect(describeTool('WebSearch', { search_term: 'tip pool software complaints' })).toBe('Searching the web: tip pool software complaints');
   });
 });
+
+describe('#54 queries, never code', () => {
+  it('names the queries a research script loops over', () => {
+    const code = 'await tools.ToolSearch({query:"select:tools.WebSearch,tools.FetchUrl"}); const qs=["reddit tip pool dispute manager","restaurant tip pool Department of Labor"]; for (const q of qs) { const r = await tools.WebSearch({query:q}); }';
+    expect(describeTool('Script', { code })).toBe('Searching the web: reddit tip pool dispute manager · restaurant tip pool Department of Labor');
+    expect(describeTool('Script', { code })).not.toMatch(/await|const|select:/);
+  });
+});
