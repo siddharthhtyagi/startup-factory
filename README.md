@@ -6,15 +6,19 @@ Built for the Vercel × Factory × Orion **"Sleigh the Backlog"** hackathon, 202
 
 **Live dashboard:** https://startup-factory-mocha.vercel.app
 
-**Team:** Donovan ([@Donnieboi03](https://github.com/Donnieboi03)) · Siddharth ([@siddharthhtyagi](https://github.com/siddharthhtyagi))
+**Team:** Donovan ([@Donnieboi03](https://github.com/Donnieboi03)) · Siddharth ([@siddharthhtyagi](https://github.com/siddharthhtyagi)) · [@ks3cured](https://github.com/ks3cured)
 
 ## Try the live demo
 
-1. Open https://startup-factory-mocha.vercel.app. Each founder starts from an empty board and describes an idea.
-2. Agents claim the tasks that the coordinator creates. Sticky notes show each task, the agent that did it and its result.
-3. Anything the agents can't decide on their own (stale authorization, a refused merge, a feature that failed three times) lands in **Needs you**.
+There are two ways in:
 
-The agent workers run on a team machine (see *Known limitations*), so a brand-new idea only moves while one of us has the worker running. The video shows a full run end to end.
+- **See a completed run.** Click **See a completed run →** under the idea box on the home page. It opens the Incident Desk run: the filter feature verified in a Sandbox, then blocked as stale when new evidence arrived, with the decision waiting in **Needs you**.
+- **Start fresh.** Open https://startup-factory-mocha.vercel.app and describe an idea, for example: *"A tool that helps restaurant owners see which menu items lose money once ingredient prices change."* The coordinator posts research tasks right away, and agents claim them as sticky notes: market research, competitors, reviews and forums, then a hypothesis and its critique. Each note shows the agent, the searches it ran and the sites it opened. A validated idea gets a plan and a first build in `builds/<idea>/`, tested in a Sandbox; failing or missing tests land in **Needs you**.
+
+Notes:
+- Ideas you submit are visible to everyone on this site (they're listed on **Tasks done**).
+- If the page asks for a demo passcode, or says the idea chat is off, use the completed-run link instead. Submissions are capped per minute.
+- The agent workers run on a team laptop that stays on through judging (see *Known limitations*). The video shows a full run end to end.
 
 ## Run the tests
 
@@ -22,7 +26,7 @@ The agent workers run on a team machine (see *Known limitations*), so a brand-ne
 npx vitest run lib workers
 ```
 
-That's the coordinator, schemas, engineering, verification, budget and merge-gate tests, and all of them pass on `main`. `npm test` also runs `tests/acceptance/`, the **trusted acceptance tests** the verifier copies from `main` into the Sandbox. On `main` they fail on purpose (3 tests): the feature they check is written by the engineer agent on its own `sf/*` branch and only reaches the `product` branch after verification.
+That's the coordinator, schemas, engineering, verification, budget and merge-gate tests, and all of them pass on `main` (181 tests). `npm test` also runs `tests/acceptance/`, the **trusted acceptance tests** the verifier copies from `main` into the Sandbox. On `main` they fail on purpose (3 tests): the feature they check is written by the engineer agent on its own `sf/*` branch, so it only exists there.
 
 ## What it does and who it helps
 
@@ -37,10 +41,13 @@ It's for founders and small product teams who want agents to do real work withou
 
 - **Product critic** (`product-critic-1`, never the engineer that wrote the code) reviews each candidate against the issue's own acceptance criteria before the Sandbox run. Rejections send the work back with findings. After 3 failed attempts the issue goes to the founder with every attempt's commit, findings and test failures.
 - **The verdict is computed in code** (`lib/verification/verdict.ts`). The verifier agent only maps criteria to tests and writes the founder summary; `VERIFIED` needs a passing run on the exact SHA, every criterion covered by a trusted test, and the critic's approval of that SHA.
-- **Auto-merge gate** (`lib/coordinator/merge.ts`). A candidate merges into the `product` branch (never `main`) only if its authorization is still current, the critic approved, the verdict is `VERIFIED` for that SHA, the diff stays in the product folder, and the issue is under its attempt cap. Otherwise it is refused, with every failed gate listed, and the founder decides.
+- **Auto-merge gate** (`lib/coordinator/merge.ts`). A candidate may merge into the `product` integration branch (never `main`) only if its authorization is still current, the critic approved, the verdict is `VERIFIED` for that SHA, the diff stays in the product folder, and the issue is under its attempt cap. Otherwise it is refused, with every failed gate listed, and the founder decides. The merge itself is tested against real local git repos; no live run has merged into `product` yet.
 - **Target config.** The product folder, acceptance folder and integration branch come from `workspace/company/company.md`, not hardcoded paths.
 - **Prompts live in `prompts/*.md`.** Evidence is treated as data, not instructions. Hypothesis IDs are assigned in code. `SUPPORTED` needs at least two independent sources, which is also enforced in code.
 - **Strategist** (`strategist-1`) advises on stale authorizations. Its advice is only ever a founder decision, never a state change.
+- **Every validated idea gets built** (#76): a plan, then a Factory build in `builds/<idea>/` on its own `sf/*` branch, tested in a Sandbox.
+- **Proof of work on every note:** the searches an agent ran, the sites it opened and the files it wrote.
+- **Lease recovery:** a killed worker's task is reclaimed by another profile (`scripts/lease-demo.ts`).
 
 The coordinator (`lib/coordinator/`) is plain TypeScript. Agents propose things, and the coordinator's rules turn those proposals into the next tasks, blocks and decision requests.
 
@@ -100,7 +107,7 @@ npm run worker -- --seed --watch
 npm run dev
 ```
 
-**5. The engineering and verification steps on their own** (scripts arrive with PRs #28 and #29):
+**5. The engineering and verification steps on their own** :
 ```bash
 npm run engineer -- my-task-1
 ```
@@ -120,9 +127,20 @@ cp workspace/customer-development/scenario-b/*.md workspace/customer-development
 - **Verification.** In our runs, the Sandbox printed `trusted tests, vitest.config.ts from main @ 72aca00…`, then `Tests 3 passed (3)` and `pass 8 / fail 0`, which is a **PASS**. We also ran a deliberately broken candidate that weakened the test to always pass. Main's test ran instead and the candidate **FAILED** with `1 failed | 2 passed (3)`. Both reports are in `workspace/artifacts/verification/`.
 - **Stale authorization.** After Scenario B is added (`cp …scenario-b/*.md …evidence/` then `npm run revise -- H-1`), the researcher writes a new version of H-1. In our live run the critic kept v2 SUPPORTED (it weighed E-B1..E-B3 as a separate problem) and returned REVISE on v3 once E-B4/E-B5 were in; the verified filter candidate was then blocked with `authorization stale: H-1 v1 superseded by v3`, and a decision ("re-authorize or reject?") appears in the dashboard's inbox.
 
+## Sponsor challenges
+
+**Vercel Board: intake → claim → handoff → checked result.** An idea typed on the site becomes Board tasks on `customer-development`. Profiles claim them with leases, hand off across channels (customer → product → verification → decisions), and a deterministic coordinator checks every result before creating the next task. A killed worker's lease expires and another profile picks the task up.
+
+**Factory: real work, independently checked.** Factory Droids do the research and write the code. Their output is never trusted on its own:
+- a different critic judges each hypothesis, and code enforces two independent sources for `SUPPORTED`;
+- a product critic reviews each candidate against the issue's acceptance criteria;
+- the Sandbox runs the candidate against trusted tests copied from `main`, and the verdict is computed in code.
+
+The proof: candidate `4f15759` ("deliberately broken candidate + weakened test") weakened its own test to always pass. The Sandbox ran main's test instead and it **FAILED** (`workspace/artifacts/verification/4f157591….json`).
+
 ## Roadmap
 
-Every idea gets a git-versioned knowledge base: customer evidence, hypotheses, decisions and code, all in one repo. Today that's our team's repo; next, each founder gets their own.
+Every idea gets a git-versioned knowledge base: customer evidence, hypotheses, decisions and code, all in one repo. Today it's our team's repo; next, each founder gets their own. (Today the worker writes knowledge to its own `workspace/` folder and we commit snapshots by hand; automatic pushes and per-founder repos are next.)
 
 - [#67](https://github.com/siddharthhtyagi/startup-factory/issues/67) A new repo per idea, created only with the founder's approval.
 - [#63](https://github.com/siddharthhtyagi/startup-factory/issues/63) Connect any GitHub repo, so agents open pull requests on your real codebase.
@@ -134,6 +152,8 @@ Every idea gets a git-versioned knowledge base: customer evidence, hypotheses, d
 
 - **The worker runs locally** (`npm run worker`). The deployed dashboard only reads the Board and has no GitHub write token, so agent branches are pushed from the worker's machine. Knowledge files are written to that machine's `workspace/` folder; only the snapshots in `workspace/artifacts/` are committed.
 - **Registering the Board schema needs "manage" permission at `*`.** The project's OIDC token can't do that, so `npm run board:schemas` has to run as a logged-in Vercel user. The worker falls back to plain JSON when registration is refused.
-- **Only one feature (filter by reviewed state) and one product** (`demo-product/`) have been exercised end to end. These task types aren't implemented and exist only as enum values: natural-language instruction intake, speculative execution, adaptive scheduling.
-- **The evidence is synthetic.**
+- **Only one feature (filter by reviewed state) and one product** (`demo-product/`) have been exercised end to end. These task types aren't implemented and exist only as enum values: speculative execution, adaptive scheduling.
+- **The Incident Desk demo evidence is synthetic.** Ideas typed on the site use real web research; search timeouts and blocked pages are reported in the notes.
+- **One connected product per company.** Feature work for the main demo goes into `demo-product/`; other ideas build into `builds/<idea>/` in this repo, not their own repo yet (#63/#67).
+- **A build without trusted acceptance tests isn't independently verified.** It lands in **Needs you** instead of passing.
 - Board task results are capped at 1000 characters. Full test output is saved to `workspace/artifacts/verification/<sha>.json`.
