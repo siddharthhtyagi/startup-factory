@@ -5,10 +5,12 @@ import { ArrowUpRight, Check, PenLine } from 'lucide-react';
 import type { Note } from '@/lib/dashboard/notes';
 import { parseStrategy } from '@/lib/dashboard/strategy-view';
 import { RecommendationBadge } from './strategy-card';
+import { AgentBot } from './agent-bot';
+import type { Agent } from '@/lib/dashboard/notes';
 import { cn } from '@/lib/utils';
 import { TEAM, tilt } from './theme';
 
-export function StickyNote({ note, onOpen }: { note: Note; onOpen: () => void }) {
+export function StickyNote({ note, onOpen, bot }: { note: Note; onOpen: () => void; bot?: Agent }) {
   const team = TEAM[note.team];
   const r = tilt(note.id);
   const strategy = parseStrategy(note.body);
@@ -29,6 +31,11 @@ export function StickyNote({ note, onOpen }: { note: Note; onOpen: () => void })
         team.ink,
       )}
     >
+      {bot && (
+        <span className="absolute -top-4 -right-3 z-10">
+          <AgentBot name={bot.name} team={bot.team} working size="sm" />
+        </span>
+      )}
       {/* tape */}
       <span aria-hidden className="absolute -top-2.5 left-1/2 h-5 w-16 -translate-x-1/2 rotate-[-2deg] bg-white/55 shadow-sm backdrop-blur-[1px]" />
 

@@ -4,6 +4,7 @@ import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
 import { useState } from 'react';
 import type { BoardView } from '@/lib/dashboard/notes';
 import { cn } from '@/lib/utils';
+import { AgentBot } from './agent-bot';
 import { NoteDrawer } from './note-drawer';
 import { StickyNote } from './sticky-note';
 import { COLUMNS, TEAM } from './theme';
@@ -11,12 +12,14 @@ import { COLUMNS, TEAM } from './theme';
 export function TaskBoard({ view }: { view: BoardView }) {
   const [openId, setOpenId] = useState<string | null>(null);
   const open = view.notes.find((n) => n.id === openId) ?? null;
+  // agents whose claimed task is a note on this board: they sit on that note instead of at home
+  const onNote = new Map(view.agents.filter((a) => a.task && view.notes.some((n) => n.id === a.task!.id && n.id !== openId)).map((a) => [a.task!.id, a]));
 
   return (
     <div className="space-y-6">
-      <AgentsNow agents={view.agents} ref_={view.ref} onOpen={setOpenId} />
-
       <LayoutGroup>
+      <AgentsNow agents={view.agents} away={new Set([...onNote.values()].map((a) => a.name))} onOpen={setOpenId} />
+
         <div className="grid gap-4 md:grid-cols-3">
           {COLUMNS.map((col) => {
             const notes = view.notes.filter((n) => n.column === col.id);
@@ -34,7 +37,7 @@ export function TaskBoard({ view }: { view: BoardView }) {
                         // keeps the note's spot while it is zoomed in
                         <div key={n.id} className="h-36 rounded-[3px] border-2 border-dashed border-black/10" />
                       ) : (
-                        <StickyNote key={n.id} note={n} onOpen={() => setOpenId(n.id)} />
+                        <StickyNote key={n.id} note={n} onOpen={() => setOpenId(n.id)} bot={onNote.get(n.id)} />
                       ),
                     )}
                   </AnimatePresence>
@@ -51,43 +54,31 @@ export function TaskBoard({ view }: { view: BoardView }) {
   );
 }
 
-// #54 who holds a claim on the Board right now, across every idea. idle profiles stay visible so the roster reads as a team
-function AgentsNow({ agents, ref_, onOpen }: { agents: BoardView['agents']; ref_: string | null; onOpen: (id: string) => void }) {
+// #54 the agents' resting spots. an agent working on this idea flies off to its note and comes back when done;
+// one busy on another idea stays home but shows it is working
+function AgentsNow({ agents, away, onOpen }: { agents: BoardView['agents']; away: Set<string>; onOpen: (id: string) => void }) {
   const busy = agents.filter((a) => a.task).length;
   return (
-    <div className="rounded-2xl border border-black/5 bg-white/70 p-3 backdrop-blur">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3 px-1">
-        <h2 className="text-sm font-semibold text-zinc-800">Agents working now</h2>
-        <span className="text-xs text-zinc-500 tabular-nums">
-          {busy} of {agents.length} holding a claim on the Board
-        </span>
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-black/5 bg-white/70 px-4 py-3 backdrop-blur">
+      <div className="mr-auto">
+        <h2 className="text-sm font-semibold text-zinc-800">Agents</h2>
+        <p className="text-xs text-zinc-500 tabular-nums">
+          {busy ? `${busy} working · ${agents.length - busy} resting` : `All ${agents.length} resting. Pitch an idea to wake them.`}
+        </p>
       </div>
-      <div className="mt-2 flex flex-wrap gap-2">
-        {agents.map((a) => {
-          const here = a.task && a.task.ref === ref_;
-          const Tag = here ? 'button' : 'div';
-          return (
-            <Tag
-              key={a.name}
-              {...(here ? { type: 'button' as const, onClick: () => onOpen(a.task!.id) } : {})}
-              title={a.task ? `${a.name}: ${a.task.title}${a.task.ref && !here ? ` (idea ${a.task.ref})` : ''}` : `${a.name} is idle`}
-              className={cn(
-                'inline-flex max-w-72 items-center gap-2 rounded-full px-2.5 py-1 text-xs',
-                a.task ? cn(TEAM[a.team].chip, here && 'hover:ring-2 hover:ring-black/10') : 'hidden bg-zinc-100 text-zinc-400 sm:inline-flex',
-              )}
-            >
-              <span className={cn('size-2 shrink-0 rounded-full', a.task ? 'animate-pulse bg-current' : 'bg-zinc-300')} />
-              <span className="font-[family-name:var(--font-hand)] text-base leading-none">{a.name}</span>
-              {a.task && <span className="truncate opacity-80">{here ? a.task.title : `on another idea`}</span>}
-            </Tag>
-          );
-        })}
-        {agents.length > busy && (
-          <span className="inline-flex items-center rounded-full bg-zinc-100 px-2.5 py-1 text-xs text-zinc-500 sm:hidden">
-            {agents.length - busy} idle
-          </span>
-        )}
-      </div>
+      <ul className="flex flex-wrap gap-2">
+        {agents.map((a) => (
+          <li key={a.name} className="relative size-9 rounded-full border border-dashed border-zinc-300" title={a.task ? `${a.name}: ${a.task.title}` : `${a.name} is resting`}>
+            {away.has(a.name) ? null : a.task ? (
+              <button type="button" onClick={() => onOpen(a.task!.id)} className="block rounded-full" aria-label={`${a.name} is working`}>
+                <AgentBot name={a.name} team={a.team} working />
+              </button>
+            ) : (
+              <AgentBot name={a.name} team={a.team} />
+            )}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

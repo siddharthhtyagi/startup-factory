@@ -39,10 +39,8 @@ function Hero({ compact = false, hasIdea = false }: { compact?: boolean; hasIdea
         Make your idea worth building.
       </h1>
       {!compact && (
-        <p className="mx-auto mt-4 max-w-xl text-zinc-600">
-          Pitch it to a team of agents built to pick it apart. They dig through competitors, reviews and Reddit, argue every reason it could fail,
-          and push it toward the version customers actually need. Product agents build only what survives the evidence. Every task is a sticky note on
-          the Vercel Board.
+        <p className="mx-auto mt-4 max-w-md text-zinc-600">
+          Pitch it. Agents research it, argue why it could fail, and build only what customers actually need.
         </p>
       )}
       <div className={compact ? 'mt-4 text-left' : 'mt-8 text-left'}>
