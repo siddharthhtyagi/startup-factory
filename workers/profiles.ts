@@ -3,7 +3,7 @@ import { onCritique, onHypothesisGenerated } from '../lib/coordinator/rules';
 import type { Action } from '../lib/coordinator/actions';
 import { onHypothesisSuperseded } from '../lib/coordinator/stale';
 import { onStrategy, strategyTasks } from '../lib/coordinator/strategy';
-import { focusOf, ideaOf, refOf, RESEARCH, onMarketResearch, onProductScan } from '../lib/coordinator/ideas';
+import { focusOf, ideaOf, onFounderQuestions, refOf, RESEARCH, onMarketResearch, onProductScan } from '../lib/coordinator/ideas';
 import { Critique, Hypothesis, type Channel, type SfTaskMeta } from '../lib/domain/schemas';
 import { resolve } from 'node:path';
 import { getTarget } from '../lib/target';
@@ -22,6 +22,7 @@ export type Job = {
   ask: Ask;
   context: string;
   step: (s: string) => void;
+  readThread: (id: string) => Promise<{ who: string; text: string }[]>;
   stage: (n: number) => void; // see lib/board/stages.ts
   openTaskIds: () => Promise<Record<string, string[]>>;
 };
@@ -208,6 +209,7 @@ const Synthesis = z.object({
   summary: z.string().min(1),
   needs: upTo(z.string(), 3).default([]),
   pivots: upTo(z.string(), 4).default([]),
+  founderQuestions: upTo(z.string(), 2).default([]),
 });
 
 const synthesizer: Worker = {
@@ -228,13 +230,15 @@ ${evidence.map((e) => `[${e.id}] (${e.segment}, ${e.source}) ${e.text}`).join('\
 
 Decide if the problem is real, for whom, and how strong the evidence is. Name up to 3 distinct customer needs worth testing as hypotheses, strongest first.
 If the idea as stated is weak, suggest pivots that the evidence points to.
-Shape: {"problemIsReal": "yes"|"no"|"unclear", "summary": string, "needs": string[], "pivots": string[]}`);
+Ask the founder up to 2 sharp questions that only they can answer and that would change the verdict (who exactly they serve, why they will win, what they already know).
+Shape: {"problemIsReal": "yes"|"no"|"unclear", "summary": string, "needs": string[], "pivots": string[], "founderQuestions": string[]}`);
     const f = Synthesis.parse(extractJson(reply));
     stage(3);
     const actions: Action[] = onMarketResearch({ ideaId, idea, evidenceIds: evidence.map((e) => e.id), needs: f.needs, revision: meta.knowledgeRevision, researchTaskId: taskId });
     if (f.problemIsReal !== 'yes' && f.pivots.length) {
       actions.push({ kind: 'decisionRequest', id: `pivot:${ideaId}`, text: `Evidence says the problem is ${f.problemIsReal === 'no' ? 'not real' : 'unclear'} as stated. Pick a pivot: ${f.pivots.join(' / ')}`, subject: {} });
     }
+    actions.push(...onFounderQuestions({ ideaId, idea, agent: 'researcher-1', questions: f.founderQuestions, revision: meta.knowledgeRevision }));
     const summary = `Problem real: ${f.problemIsReal}. ${f.summary}${f.needs.length ? ` Testing: ${f.needs.join('; ')}.` : ''}${f.pivots.length ? ` Pivots: ${f.pivots.join('; ')}` : ''}`;
     return { summary, actions };
   },
@@ -271,7 +275,7 @@ Reply with one JSON object and nothing else. Shape: {"summary": string, "questio
   },
 };
 
-const Strategy = z.object({ bets: upTo(z.string(), 5).default([]), assumptions: upTo(z.string(), 4).default([]) });
+const Strategy = z.object({ bets: upTo(z.string(), 5).default([]), assumptions: upTo(z.string(), 4).default([]), founderQuestions: upTo(z.string(), 2).default([]) });
 
 const productStrategist: Worker = {
   name: 'product-strategist',
@@ -285,14 +289,49 @@ The founder's idea: ${idea}
 ${context}
 Sketch 3 to 5 distinct product bets for this idea (who it is for, the wedge, how it makes money).
 Then list the riskiest assumptions behind them as questions customer research can answer, most important first.
-Shape: {"bets": string[], "assumptions": string[]}`);
+Also ask the founder up to 2 questions that decide which bet to make (their unfair advantage, budget, who they can reach first).
+Shape: {"bets": string[], "assumptions": string[], "founderQuestions": string[]}`);
     const s = Strategy.parse(extractJson(reply));
     stage(3);
     s.bets.forEach((b) => step(`Bet: ${b}`));
     return {
       summary: `Bets: ${s.bets.join(' | ')}${s.assumptions.length ? `. Asked customer development to test: ${s.assumptions.join(' / ')}` : ''}`,
-      actions: onProductScan({ ideaId: refOf(text), idea, questions: s.assumptions, revision: meta.knowledgeRevision, scanTaskId: taskId, from: 'strategy' }),
+      actions: [
+        ...onProductScan({ ideaId: refOf(text), idea, questions: s.assumptions, revision: meta.knowledgeRevision, scanTaskId: taskId, from: 'strategy' }),
+        ...onFounderQuestions({ ideaId: refOf(text), idea, agent: 'product-strategist', questions: s.founderQuestions, revision: meta.knowledgeRevision }),
+      ],
     };
+  },
+};
+
+// #77 the engineer the founder talks to after pressing Build. it sees every agent's finding, the founder's
+// answers and the product code, and answers in the build chat thread
+const builder: Worker = {
+  name: 'engineer-1',
+  channel: 'product-development',
+  capability: 'builder-reply',
+  async run({ text, ask, context, step, stage, readThread }) {
+    const thread = text.match(/^RE: (\S+)/m)?.[1];
+    if (!thread) throw new Error('build reply has no chat thread');
+    const chat = await readThread(thread);
+    stage(2);
+    const reply = await ask(
+      `You are engineer-1, the engineer assigned to build this founder's startup idea. You are talking with the founder in a chat.
+The idea: ${ideaOf(text)}
+${context}
+The code you would build on is in this folder. Read it if it helps. Do not change any files.
+
+The chat so far, oldest first:
+${chat.map((m) => `${m.who}: ${m.text}`).join('\n\n') || '(empty: introduce yourself and propose the first version to build)'}
+
+Reply to the founder's last message. Use what the agents found and what the founder answered; say which finding you rely on.
+Be concrete: what you would build first, how, what you still need from them. Keep it under 180 words. Plain text, no JSON.`,
+      { cwd: resolve(getTarget().product_path), onStep: step },
+    );
+    stage(3);
+    const answer = reply.trim();
+    if (!answer) throw new Error('engineer gave an empty reply');
+    return { summary: answer.slice(0, 300), actions: [], replies: [{ to: thread, text: `Engineer: ${answer}` }] };
   },
 };
 
@@ -349,4 +388,4 @@ const strategist: Worker = {
 };
 
 // engineer-1 (#11) and verifier-1 (#12) live in ./build
-export const WORKERS: Worker[] = [...researchWorkers, synthesizer, productScanner, productStrategist, questionAnswerer, researcher, critic, strategist, engineer, productCritic, verifier];
+export const WORKERS: Worker[] = [...researchWorkers, synthesizer, builder, productScanner, productStrategist, questionAnswerer, researcher, critic, strategist, engineer, productCritic, verifier];

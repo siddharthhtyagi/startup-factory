@@ -4,6 +4,7 @@ import { connection } from 'next/server';
 import { IdeaChat } from '@/components/dashboard/idea-chat';
 import { ideaChatEnabled, passcodeRequired } from '@/lib/idea-gate';
 import { TaskBoard } from '@/components/board/task-board';
+import { BuildChat } from '@/components/board/build-chat';
 import { readBoard } from '@/lib/dashboard/board-read';
 import { boardView, type BoardTask } from '@/lib/dashboard/notes';
 
@@ -85,6 +86,7 @@ async function Page({ searchParams }: { searchParams: Search }) {
           </p>
         </div>
       )}
+      {view.idea && <BuildChat ideaRef={ref} idea={view.idea} />}
       <TaskBoard view={view} />
     </div>
   );
