@@ -31,3 +31,33 @@ export function linkParts(url: string): { host: string; path: string } {
     return { host: url, path: '' };
   }
 }
+
+// #54 one live progress line, read the way a founder would: the real query, or the site being read. never code
+export type LiveLine = { kind: 'search'; queries: string[] } | { kind: 'read' | 'found'; url: string } | { kind: 'text'; text: string };
+export function liveLine(step: string): LiveLine | null {
+  const line = step.replace(/^▸\s*/, '').trim();
+  if (looksLikeCode(line)) return null;
+  const q = line.match(/^Searching the web: (.+)$/)?.[1];
+  if (q) {
+    const queries = q.split(' · ').map((s) => s.replace(/…$/, '').trim()).filter((s) => s && !looksLikeCode(s));
+    return queries.length ? { kind: 'search', queries } : { kind: 'text', text: 'Searching the web' };
+  }
+  const u = line.match(/^(Reading|Found): (https?:\/\/\S+)$/);
+  if (u) return { kind: u[1] === 'Reading' ? 'read' : 'found', url: u[2] };
+  return { kind: 'text', text: line };
+}
+
+/** the last few distinct lines of a stage, so a script and its inner searches do not repeat the same query */
+export function liveLines(details: string[], n = 4): LiveLine[] {
+  const seen = new Set<string>();
+  const out: LiveLine[] = [];
+  for (const d of details) {
+    const l = liveLine(d);
+    if (!l) continue;
+    const key = l.kind === 'search' ? `s:${l.queries.join('|')}` : l.kind === 'text' ? `t:${l.text}` : `u:${l.url}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(l);
+  }
+  return out.slice(-n);
+}

@@ -24,3 +24,13 @@ describe('#54 queries, never code', () => {
     expect(describeTool('Script', { code })).not.toMatch(/await|const|select:/);
   });
 });
+
+describe('#54 live steps from a real research run', () => {
+  // tool-call inputs captured from a Factory droid run (Promise.allSettled over two searches)
+  it('names both queries of a parallel search script and each inner search', () => {
+    const script = 'await tools.ToolSearch({query:"select:tools.WebSearch,tools.FetchUrl"});\nconst r = await Promise.allSettled([\n tools.WebSearch({query:"why food robotics startups fail kitchen robot shutdown", numResults:5}),\n tools.WebSearch({query:"bananas ripening spoilage shelf life waste problem", numResults:5})\n]);\nr.forEach((x,i)=>text(`## ${i}`));';
+    expect(describeTool('Script', { script })).toBe('Searching the web: why food robotics startups fail kitchen robot shutdown · bananas ripening spoilage shelf life waste problem');
+    expect(describeTool('WebSearch', { query: 'bananas ripening spoilage shelf life waste problem', numResults: 5 })).toBe('Searching the web: bananas ripening spoilage shelf life waste problem');
+    expect(describeTool('FetchUrl', { url: 'https://digitalfoodlab.com/food-robot-startups-fail/' })).toBe('Reading: https://digitalfoodlab.com/food-robot-startups-fail/');
+  });
+});
