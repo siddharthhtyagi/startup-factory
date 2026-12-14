@@ -29,6 +29,11 @@ export function markReviewed(incidents: Incident[], id: string): Incident[] {
   return incidents.map((i) => (i.id === id ? { ...i, reviewed: true } : i));
 }
 
+/** Incidents whose reviewed flag matches, in input order. Input is not mutated. */
+export function filterIncidents(incidents: Incident[], { reviewed }: { reviewed: boolean }): Incident[] {
+  return incidents.filter((i) => i.reviewed === reviewed);
+}
+
 /** Plain-text rendering for a CLI or log. */
 export function renderIncidents(incidents: Incident[]): string {
   return incidents
