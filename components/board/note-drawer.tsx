@@ -3,7 +3,8 @@
 import { parseStrategy } from '@/lib/dashboard/strategy-view';
 import { StrategyCard } from './strategy-card';
 import { AnimatePresence, motion } from 'motion/react';
-import { Check, X } from 'lucide-react';
+import { Check, ExternalLink, FileCode, GitCompare, Search, X } from 'lucide-react';
+import { hasProof, linkParts, proofOf, type Proof } from '@/lib/dashboard/proof';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import type { Note } from '@/lib/dashboard/notes';
@@ -95,6 +96,8 @@ export function NoteDrawer({ note, onClose }: { note: Note | null; onClose: () =
               {strategy && <StrategyCard s={strategy} />}
               {note.column === 'you' && <FounderActions note={note} onDone={onClose} />}
 
+              <ProofOfWork p={proofOf(steps.map((x) => x.text), note.result ?? '')} />
+
               <section>
                 <div className="flex items-baseline justify-between">
                   <h3 className="text-xs font-semibold tracking-wider text-zinc-500 uppercase">Progress</h3>
@@ -126,7 +129,7 @@ export function NoteDrawer({ note, onClose }: { note: Note | null; onClose: () =
                         </p>
                         {st.details.slice(-4).map((d, j) => (
                           <motion.p key={j} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mt-1 truncate text-xs text-zinc-500" title={d}>
-                            {d}
+                            <Detail text={d} />
                           </motion.p>
                         ))}
                       </div>
@@ -243,6 +246,86 @@ function FounderActions({ note, onDone }: { note: Note; onDone: () => void }) {
         ))}
       </div>
       <p className="mt-2 text-xs text-rose-800/80">{error ?? options.map((o) => `${o.label}: ${o.hint}`).join(' ')}</p>
+    </section>
+  );
+}
+
+/** one progress detail; a url in it becomes a link to the page the agent opened */
+function Detail({ text }: { text: string }) {
+  const url = text.match(/https?:\/\/\S+/)?.[0];
+  if (!url) return <>{text}</>;
+  const { host, path } = linkParts(url);
+  return (
+    <>
+      {text.slice(0, text.indexOf(url))}
+      <a href={url} target="_blank" rel="noreferrer" className="text-sky-700 underline-offset-2 hover:underline">
+        {host}
+        <span className="text-zinc-400">{path}</span>
+      </a>
+    </>
+  );
+}
+
+// #54 what the agent actually did, so the founder can check it: searches, the sites it opened, code read and written
+function ProofOfWork({ p }: { p: Proof }) {
+  if (!hasProof(p)) return null;
+  return (
+    <section className="space-y-3">
+      <h3 className="text-xs font-semibold tracking-wider text-zinc-500 uppercase">Proof of work</h3>
+      {p.searches.length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          {p.searches.map((q) => (
+            <span key={q} className="inline-flex max-w-full items-center gap-1 truncate rounded-full bg-zinc-100 px-2.5 py-1 text-xs text-zinc-700" title={q}>
+              <Search className="size-3 shrink-0 opacity-60" />
+              {q}
+            </span>
+          ))}
+        </div>
+      )}
+      {p.sources.length > 0 && (
+        <div>
+          <p className="mb-1 text-xs text-zinc-500">{p.sources.length} {p.sources.length === 1 ? 'site' : 'sites'} it opened</p>
+          <ul className="max-h-48 space-y-1 overflow-y-auto">
+            {p.sources.map((u) => {
+              const { host, path } = linkParts(u);
+              return (
+                <li key={u}>
+                  <a href={u} target="_blank" rel="noreferrer" className="group flex min-w-0 items-center gap-2 rounded-md px-2 py-1 text-xs hover:bg-zinc-100" title={u}>
+                    <ExternalLink className="size-3 shrink-0 text-zinc-400 group-hover:text-sky-700" />
+                    <span className="shrink-0 font-medium text-zinc-800">{host}</span>
+                    <span className="truncate text-zinc-400">{path}</span>
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+      {(p.read.length > 0 || p.wrote.length > 0) && (
+        <div className="grid min-w-0 gap-3 sm:grid-cols-2">
+          {[['Code it read', p.read], ['Files it wrote', p.wrote]].map(([label, files]) =>
+            (files as string[]).length ? (
+              <div key={label as string} className="min-w-0">
+                <p className="mb-1 text-xs text-zinc-500">{label as string}</p>
+                <ul className="max-h-36 space-y-0.5 overflow-y-auto">
+                  {(files as string[]).map((f) => (
+                    <li key={f} className="flex min-w-0 items-center gap-1.5 font-mono text-[11px] text-zinc-700" title={f}>
+                      <FileCode className="size-3 shrink-0 text-zinc-400" />
+                      <span className="truncate">{f}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null,
+          )}
+        </div>
+      )}
+      {p.compare && (
+        <a href={p.compare} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-full bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-zinc-700">
+          <GitCompare className="size-3.5" />
+          See every line it changed on GitHub
+        </a>
+      )}
     </section>
   );
 }
