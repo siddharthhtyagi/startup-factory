@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hasProof, linkParts, proofOf } from './proof';
+import { hasProof, linkParts, proofOf, liveLine, liveLines } from './proof';
 
 describe('#54 proof of work', () => {
   it('pulls queries, sites, files and the diff link out of the step log', () => {
@@ -30,5 +30,27 @@ describe('#54 proof of work', () => {
   });
   it('splits a link into a readable site and path', () => {
     expect(linkParts('https://www.reddit.com/r/x/comments/1/')).toEqual({ host: 'reddit.com', path: '/r/x/comments/1' });
+  });
+});
+
+describe('#54 live progress lines', () => {
+  it('names the real query, the site being read and the sites found', () => {
+    expect(liveLine('▸ Searching the web: cooking burnout frequency survey')).toEqual({ kind: 'search', queries: ['cooking burnout frequency survey'] });
+    expect(liveLine('▸ Searching the web: a b c · d e f')).toEqual({ kind: 'search', queries: ['a b c', 'd e f'] });
+    expect(liveLine('▸ Reading: https://www.reddit.com/r/Cooking/comments/1')).toEqual({ kind: 'read', url: 'https://www.reddit.com/r/Cooking/comments/1' });
+    expect(liveLine('▸ Found: https://digitalfoodlab.com/x')).toEqual({ kind: 'found', url: 'https://digitalfoodlab.com/x' });
+  });
+  it('falls back to the generic label only when no query was extracted, and never shows code', () => {
+    expect(liveLine('▸ Searching the web')).toEqual({ kind: 'text', text: 'Searching the web' });
+    expect(liveLine('▸ Searching the web: const qs=["a b"]')).toBeNull();
+  });
+  it('drops repeats, so a script and its inner searches show one line per query', () => {
+    // the shape a real research run posts: the Script call, then each WebSearch inside it
+    const steps = ['Searching the web: why food robotics startups fail · bananas spoilage problem', 'Searching the web: why food robotics startups fail', 'Searching the web: why food robotics startups fail', 'Reading: https://digitalfoodlab.com/a', 'Reading: https://digitalfoodlab.com/a'];
+    expect(liveLines(steps)).toEqual([
+      { kind: 'search', queries: ['why food robotics startups fail', 'bananas spoilage problem'] },
+      { kind: 'search', queries: ['why food robotics startups fail'] },
+      { kind: 'read', url: 'https://digitalfoodlab.com/a' },
+    ]);
   });
 });

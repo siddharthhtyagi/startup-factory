@@ -4,7 +4,7 @@ import { parseStrategy } from '@/lib/dashboard/strategy-view';
 import { StrategyCard } from './strategy-card';
 import { AnimatePresence, motion } from 'motion/react';
 import { Check, ExternalLink, FileCode, GitCompare, Search, X } from 'lucide-react';
-import { hasProof, linkParts, looksLikeCode, proofOf, type Proof } from '@/lib/dashboard/proof';
+import { hasProof, linkParts, liveLines, proofOf, type LiveLine, type Proof } from '@/lib/dashboard/proof';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import type { Note } from '@/lib/dashboard/notes';
@@ -127,9 +127,9 @@ export function NoteDrawer({ note, onClose }: { note: Note | null; onClose: () =
                           {st.status === 'current' && <span className="ml-2 text-xs font-normal text-sky-600">in progress</span>}
                           {st.status === 'failed' && <span className="ml-2 text-xs font-normal text-rose-600">stopped here</span>}
                         </p>
-                        {st.details.filter((d) => !looksLikeCode(d)).slice(-4).map((d, j) => (
-                          <motion.p key={j} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mt-1 truncate text-xs text-zinc-500" title={d}>
-                            <Detail text={d} />
+                        {liveLines(st.details).map((l, j) => (
+                          <motion.p key={j} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mt-1 truncate text-xs text-zinc-500">
+                            <Detail line={l} />
                           </motion.p>
                         ))}
                       </div>
@@ -268,15 +268,18 @@ function Linked({ text }: { text: string }) {
   );
 }
 
-/** one progress detail; a url in it becomes a link to the page the agent opened */
-function Detail({ text }: { text: string }) {
-  const url = text.match(/https?:\/\/\S+/)?.[0];
-  if (!url) return <>{text}</>;
-  const { host, path } = linkParts(url);
+/** #54 one live progress line: the real query in quotes, or the site being read as a link (never code) */
+function Detail({ line }: { line: LiveLine }) {
+  if (line.kind === 'text') return <span title={line.text}>{line.text}</span>;
+  if (line.kind === 'search') {
+    const text = line.queries.map((q) => `"${q}"`).join(' · ');
+    return <span title={text}>Searching: <span className="text-zinc-700">{text}</span></span>;
+  }
+  const { host, path } = linkParts(line.url);
   return (
     <>
-      {text.slice(0, text.indexOf(url))}
-      <a href={url} target="_blank" rel="noreferrer" className="text-sky-700 underline-offset-2 hover:underline">
+      {line.kind === 'read' ? 'Reading ' : 'Found '}
+      <a href={line.url} target="_blank" rel="noopener noreferrer" title={line.url} className="text-sky-700 underline-offset-2 hover:underline">
         {host}
         <span className="text-zinc-400">{path}</span>
       </a>

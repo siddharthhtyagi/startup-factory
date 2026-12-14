@@ -48,7 +48,7 @@ export function IdeaChat({ hasIdea, enabled = true, needsPasscode = false }: { h
         className="w-full resize-none bg-transparent px-1 text-[15px] leading-relaxed outline-none placeholder:text-zinc-400"
       />
       <div className="flex items-center justify-between gap-3 pt-2">
-        <p className="text-xs text-zinc-500">{error ?? 'Customer development and product development agents pick this up on the Vercel Board.'}</p>
+        <p className="text-xs text-zinc-500">{error}</p>
         {needsPasscode && (
           <input
             type="password"
