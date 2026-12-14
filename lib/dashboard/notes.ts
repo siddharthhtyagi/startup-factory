@@ -49,6 +49,7 @@ const WORKER: Record<string, string> = {
   'risk-research': 'devils-advocate',
   'market-research': 'researcher-1',
   'product-strategy': 'product-strategist',
+  'builder-reply': 'engineer-1',
   'customer-question': 'researcher-2',
   'customer-research': 'researcher-1',
   'customer-critique': 'customer-critic-1',
@@ -129,7 +130,7 @@ export function toNote(t: BoardTask): Note {
     team,
     column: column(t),
     title: strategyTitle(t.text) ?? titleOf(t.text),
-    capability: t.channel === 'decisions' ? 'founder' : (t.labels.capability ?? ''),
+    capability: t.channel === 'decisions' && t.labels.capability !== 'founder-question' ? 'founder' : (t.labels.capability ?? ''),
     body: cleanBody(t.text),
     agent: t.claimedBy ?? (worked ? (WORKER[t.labels.capability ?? ''] ?? null) : null),
     from: creatorTeam && creatorTeam !== 'orchestrator' && creatorTeam !== team ? creatorTeam : null,
@@ -156,7 +157,8 @@ export function doneByIdea(tasks: BoardTask[]): { ref: string; idea: string; not
 /** one idea and every task that grew out of it. no ref means a fresh, empty board */
 export function boardView(tasks: BoardTask[], ref: string | null): BoardView {
   if (!ref) return { ref: null, idea: null, notes: [], handoffs: [], agents: agents(tasks) };
-  const mine = visible(tasks.filter((t) => refOf(t.text) === ref));
+  // builder-reply tasks are the engineer chat's plumbing; the chat shows them
+  const mine = visible(tasks.filter((t) => refOf(t.text) === ref && t.labels.capability !== 'builder-reply'));
   const notes = mine.map(toNote).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   const first = mine.filter((t) => ideaOf(t.text)).sort((a, b) => a.createdAt.localeCompare(b.createdAt))[0];
   const handoffs = notes

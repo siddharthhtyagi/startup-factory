@@ -191,8 +191,11 @@ function FounderActions({ note, onDone }: { note: Note; onDone: () => void }) {
   const [error, setError] = useState<string | null>(null);
 
   const decision = note.team === 'founder';
+  const question = note.capability === 'founder-question';
   const options: { action: string; label: string; primary?: boolean; hint: string }[] =
-    note.state === 'failed'
+    question
+      ? [{ action: 'answer', label: 'Answer', primary: true, hint: 'Every agent working on this idea reads your answer.' }]
+      : note.state === 'failed'
       ? [{ action: 'retry', label: 'Retry', primary: true, hint: 'Puts it back in Up next. A free agent picks it up again.' }]
       : decision
         ? [
@@ -219,7 +222,9 @@ function FounderActions({ note, onDone }: { note: Note; onDone: () => void }) {
     <section className="rounded-lg border-2 border-dashed border-rose-300 bg-rose-50/70 p-4">
       <h3 className="text-xs font-semibold tracking-wider text-rose-800 uppercase">Your call</h3>
       <p className="mt-1 text-sm text-rose-900">
-        {note.state === 'failed'
+        {question
+          ? 'An agent wants to know this before it goes further. Your answer shapes everything the team does next.'
+          : note.state === 'failed'
           ? 'The agent stopped. Read why under Result, then retry.'
           : decision
             ? 'The agents need your decision before they continue.'
@@ -229,7 +234,7 @@ function FounderActions({ note, onDone }: { note: Note; onDone: () => void }) {
         value={text}
         onChange={(e) => setText(e.target.value)}
         rows={2}
-        placeholder={decision ? 'Optional: your reasoning, or which pivot you pick' : 'Tell the agent what to do differently, e.g. "focus on US college students" or "skip app store reviews"'}
+        placeholder={question ? 'Your answer' : decision ? 'Optional: your reasoning, or which pivot you pick' : 'Tell the agent what to do differently, e.g. "focus on US college students" or "skip app store reviews"'}
         className="mt-3 w-full resize-none rounded-md border border-rose-200 bg-white p-2 text-sm outline-none focus:border-rose-400"
       />
       <div className="mt-3 flex flex-wrap gap-2">
@@ -237,7 +242,7 @@ function FounderActions({ note, onDone }: { note: Note; onDone: () => void }) {
           <button
             key={o.action}
             onClick={() => act(o.action)}
-            disabled={!!busy}
+            disabled={!!busy || (question && !text.trim())}
             title={o.hint}
             className={cn('rounded-lg px-4 py-2 text-sm font-medium transition disabled:opacity-50', o.primary ? 'bg-zinc-900 text-white' : 'border border-zinc-300 bg-white text-zinc-800')}
           >
