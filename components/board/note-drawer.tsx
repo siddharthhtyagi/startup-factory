@@ -2,6 +2,7 @@
 
 import { parseStrategy } from '@/lib/dashboard/strategy-view';
 import { StrategyCard } from './strategy-card';
+import { BuildPanel } from './build-panel';
 import { AnimatePresence, motion } from 'motion/react';
 import { Check, ExternalLink, FileCode, GitCompare, Search, X } from 'lucide-react';
 import { hasProof, linkParts, liveLines, proofOf, type LiveLine, type Proof } from '@/lib/dashboard/proof';
@@ -96,6 +97,7 @@ export function NoteDrawer({ note, onClose }: { note: Note | null; onClose: () =
               {strategy && <StrategyCard s={strategy} />}
               {note.column === 'you' && <FounderActions note={note} onDone={onClose} />}
 
+              {note.result && <BuildPanel result={note.result} />}
               <ProofOfWork p={proofOf(steps.map((x) => x.text), note.result ?? '')} />
 
               <section>

@@ -6,7 +6,7 @@ import { ideaChatEnabled, passcodeRequired } from '@/lib/idea-gate';
 import { TaskBoard } from '@/components/board/task-board';
 import { BuildChat } from '@/components/board/build-chat';
 import { AutoRefresh } from '@/components/board/auto-refresh';
-import { Plus } from 'lucide-react';
+import { FileText, Plus } from 'lucide-react';
 import { cookies } from 'next/headers';
 import { parseProjects, PROJECTS_COOKIE, type Project } from '@/lib/visitor';
 import { readBoard } from '@/lib/dashboard/board-read';
@@ -134,6 +134,10 @@ async function Page({ searchParams }: { searchParams: Search }) {
           <Link href="/" className="mt-3 inline-flex items-center gap-1 rounded-full border border-black/10 px-3 py-1 text-xs font-medium text-zinc-600 hover:bg-zinc-50">
             <Plus className="size-3" />
             New idea
+          </Link>
+          <Link href={`/docs?idea=${encodeURIComponent(ref)}`} className="mt-3 ml-2 inline-flex items-center gap-1 rounded-full border border-black/10 px-3 py-1 text-xs font-medium text-zinc-600 hover:bg-zinc-50">
+            <FileText className="size-3" />
+            Docs
           </Link>
         </div>
       )}
