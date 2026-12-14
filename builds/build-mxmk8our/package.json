@@ -1,0 +1,6 @@
+{
+  "name": "tip-pool-calculator",
+  "private": true,
+  "type": "commonjs",
+  "scripts": { "test": "node --test" }
+}

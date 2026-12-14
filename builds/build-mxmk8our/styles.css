@@ -1,0 +1,53 @@
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font: 16px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: #1d1d1f;
+  background: #f6f5f2;
+}
+main { max-width: 760px; margin: 0 auto; padding: 24px 16px 48px; }
+h1 { margin: 0 0 4px; font-size: 1.6rem; }
+h2 { font-size: 1.2rem; }
+.hint { margin: 0 0 20px; color: #555; }
+
+form, #result {
+  background: #fff;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  padding: 16px;
+  margin-bottom: 20px;
+}
+.shift-meta { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
+.shift-meta label { display: flex; flex-direction: column; font-weight: 600; font-size: .9rem; gap: 4px; }
+
+input, select, button { font: inherit; }
+input, select { padding: 6px 8px; border: 1px solid #bbb; border-radius: 4px; width: 100%; }
+
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 6px 4px; }
+thead th { font-size: .85rem; color: #555; border-bottom: 1px solid #ddd; }
+.workers td:nth-child(3) { width: 90px; }
+.workers td:last-child { width: 36px; }
+
+button { padding: 8px 14px; border: 1px solid #999; border-radius: 4px; background: #fff; cursor: pointer; }
+button:hover { background: #f0f0f0; }
+button.primary { background: #1f6f4a; border-color: #1f6f4a; color: #fff; }
+button.primary:hover { background: #185a3c; }
+button.remove { padding: 4px 10px; }
+.actions { display: flex; justify-content: space-between; gap: 8px; margin-top: 12px; }
+.error { color: #b00020; font-weight: 600; margin: 12px 0 0; }
+
+.payouts td, .payouts th { border-bottom: 1px solid #eee; }
+.payouts tfoot th { border-top: 2px solid #333; font-size: 1rem; color: inherit; }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+.sign { width: 30%; }
+#print { margin-top: 16px; }
+
+@media print {
+  body { background: #fff; }
+  .no-print { display: none !important; }
+  main { max-width: none; padding: 0; }
+  #result { border: none; padding: 0; }
+  .payouts td { padding: 12px 4px; }
+  .payouts td.sign { border-bottom: 1px solid #333; }
+}

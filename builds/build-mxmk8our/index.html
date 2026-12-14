@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tip Pool Calculator</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Tip Pool Calculator</h1>
+      <p class="hint no-print">Split by hours worked. Role weights: server 1.0, busser 0.5, bar 0.75.</p>
+    </header>
+
+    <form id="shift-form" class="no-print" novalidate>
+      <div class="shift-meta">
+        <label>Shift <input id="shift-label" type="text" placeholder="e.g. Fri dinner"></label>
+        <label>Total tips ($) <input id="total-tips" type="number" min="0" step="0.01" inputmode="decimal" required></label>
+      </div>
+
+      <table class="workers">
+        <thead><tr><th>Name</th><th>Role</th><th>Hours</th><th></th></tr></thead>
+        <tbody id="worker-rows"></tbody>
+      </table>
+
+      <div class="actions">
+        <button type="button" id="add-worker">+ Add worker</button>
+        <button type="submit" class="primary">Calculate payouts</button>
+      </div>
+      <p id="error" class="error" role="alert" hidden></p>
+    </form>
+
+    <section id="result" hidden>
+      <h2 id="result-title">Payouts</h2>
+      <table class="payouts">
+        <thead><tr><th>Name</th><th>Role</th><th class="num">Hours</th><th class="num">Weight</th><th class="num">Payout</th><th class="sign">Signature</th></tr></thead>
+        <tbody id="payout-rows"></tbody>
+        <tfoot><tr><th colspan="4">Total</th><th class="num" id="payout-total"></th><th></th></tr></tfoot>
+      </table>
+      <button type="button" id="print" class="no-print">Print payout sheet</button>
+    </section>
+  </main>
+
+  <template id="worker-row">
+    <tr>
+      <td><input name="name" type="text" placeholder="Name" aria-label="Name"></td>
+      <td>
+        <select name="role" aria-label="Role">
+          <option value="server">Server</option>
+          <option value="busser">Busser</option>
+          <option value="bar">Bar</option>
+        </select>
+      </td>
+      <td><input name="hours" type="number" min="0" step="0.25" inputmode="decimal" placeholder="0" aria-label="Hours"></td>
+      <td><button type="button" class="remove" aria-label="Remove worker">×</button></td>
+    </tr>
+  </template>
+
+  <script src="tip-split.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
