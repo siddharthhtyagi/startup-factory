@@ -4,35 +4,46 @@ import { connection } from 'next/server';
 import { NoteGrid } from '@/components/board/note-grid';
 import { readBoard } from '@/lib/dashboard/board-read';
 import { doneByIdea } from '@/lib/dashboard/notes';
+import { IdeaLink } from '@/components/dashboard/idea-nav';
+import { BackLink } from './back-link';
 
-export default function DonePage() {
+type Search = Promise<{ idea?: string }>;
+
+const logoClass = 'font-[family-name:var(--font-hand)] text-2xl text-zinc-500 hover:text-zinc-900';
+const backClass = 'rounded-full bg-zinc-900 px-4 py-2 text-sm font-medium text-white';
+
+export default function DonePage({ searchParams }: { searchParams: Search }) {
   return (
     <main className="min-h-screen bg-[#f4f1ea] bg-[radial-gradient(rgba(0,0,0,0.07)_1px,transparent_1px)] bg-[size:18px_18px]">
       <div className="mx-auto w-full max-w-7xl px-6 py-10">
         <nav className="flex items-center justify-between">
-          <Link href="/" className="font-[family-name:var(--font-hand)] text-2xl text-zinc-500 hover:text-zinc-900">
-            Startup Factory
-          </Link>
-          <Link href="/" className="rounded-full bg-zinc-900 px-4 py-2 text-sm font-medium text-white">
-            Validate an idea
-          </Link>
+          <Suspense fallback={<Link href="/" className={logoClass}>Startup Factory</Link>}>
+            <IdeaLink href="/" className={logoClass}>
+              Startup Factory
+            </IdeaLink>
+          </Suspense>
+          <Suspense fallback={<Link href="/" className={backClass}>Validate an idea</Link>}>
+            <BackLink />
+          </Suspense>
         </nav>
         <h1 className="mt-8 text-3xl font-semibold tracking-tight text-zinc-900">Tasks done</h1>
         <p className="mt-1 text-zinc-600">Everything the agents finished, by idea. Click a note to see each step and the result.</p>
         <Suspense fallback={<p className="mt-10 text-sm text-zinc-500">Reading the Board…</p>}>
-          <Done />
+          <Done searchParams={searchParams} />
         </Suspense>
       </div>
     </main>
   );
 }
 
-async function Done() {
+async function Done({ searchParams }: { searchParams: Search }) {
   await connection();
+  const open = (await searchParams).idea;
   let groups: ReturnType<typeof doneByIdea> = [];
   let error: string | null = null;
   try {
-    groups = doneByIdea(await readBoard());
+    // the founder's open idea comes first
+    groups = doneByIdea(await readBoard()).sort((a, b) => Number(b.ref === open) - Number(a.ref === open));
   } catch (e) {
     error = e instanceof Error ? e.message : String(e);
   }

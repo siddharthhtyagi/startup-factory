@@ -9,6 +9,8 @@ import { AutoRefresh } from '@/components/board/auto-refresh';
 import { Plus } from 'lucide-react';
 import { cookies } from 'next/headers';
 import { parseProjects, PROJECTS_COOKIE, type Project } from '@/lib/visitor';
+import { IdeaLink } from '@/components/dashboard/idea-nav';
+import { withIdea } from '@/lib/dashboard/idea-href';
 import { readBoard } from '@/lib/dashboard/board-read';
 import { previewTasks } from '@/lib/dashboard/preview';
 import { readEvidence } from '@/lib/dashboard/evidence-read';
@@ -25,9 +27,11 @@ export default function Home({ searchParams }: { searchParams: Search }) {
           <Link href="/" className="font-[family-name:var(--font-hand)] text-2xl text-zinc-500 hover:text-zinc-900">
             Startup Factory
           </Link>
-          <Link href="/done" className="rounded-full border border-black/10 bg-white/70 px-4 py-2 text-sm font-medium text-zinc-700 backdrop-blur hover:bg-white">
-            Tasks done
-          </Link>
+          <Suspense fallback={<Link href="/done" className={doneClass}>Tasks done</Link>}>
+            <IdeaLink href="/done" className={doneClass}>
+              Tasks done
+            </IdeaLink>
+          </Suspense>
         </nav>
         <Suspense fallback={<Hero />}>
           <Page searchParams={searchParams} />
@@ -36,6 +40,8 @@ export default function Home({ searchParams }: { searchParams: Search }) {
     </main>
   );
 }
+
+const doneClass = 'rounded-full border border-black/10 bg-white/70 px-4 py-2 text-sm font-medium text-zinc-700 backdrop-blur hover:bg-white';
 
 function Hero({ compact = false, hasIdea = false, projects = [] }: { compact?: boolean; hasIdea?: boolean; projects?: Project[] }) {
   return (
@@ -127,7 +133,7 @@ async function Page({ searchParams }: { searchParams: Search }) {
           <p className="mt-1 font-[family-name:var(--font-hand)] text-2xl leading-snug text-zinc-900">{view.idea}</p>
           <p className="mt-2 text-xs text-zinc-500">
             {done} task{done === 1 ? '' : 's'} done ·{' '}
-            <Link href="/done" className="underline-offset-2 hover:underline">
+            <Link href={withIdea('/done', ref)} className="underline-offset-2 hover:underline">
               see them
             </Link>
           </p>
