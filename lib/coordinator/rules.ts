@@ -274,7 +274,7 @@ function retryOrDeadLetter(
     return [
       { kind: 'reject', subject: issue.id, reason },
       { kind: 'upsertIssue', issue: dead },
-      { kind: 'decisionRequest', id: `dead-letter:${issue.id}`, text: deadLetterText(dead), subject: { issueId: issue.id } },
+      { kind: 'decisionRequest', id: `dead-letter:${issue.id}`, text: deadLetterText(dead), subject: { issueId: issue.id, hypothesisId: issue.authorizedBy?.hypothesisId } },
     ];
   }
   const retry = EngineeringIssue.parse({ ...issue, status: 'READY', attempt: next, candidateSha: undefined, history });

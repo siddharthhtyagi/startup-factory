@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { EngineeringIssue, Evidence, Hypothesis, ProductReview } from '../lib/domain/schemas';
+import { emptyLedger, type Ledger } from '../lib/coordinator/budget';
 
 const root = () => process.env.SF_STATE_DIR ?? 'workspace';
 const HYPOTHESES = 'customer-development/hypotheses';
@@ -24,6 +25,14 @@ export const saveHypothesis = (h: Hypothesis) => save(HYPOTHESES, `${h.id}.v${h.
 
 export const issues = () => files(join(root(), ISSUES), '.json').map((f) => EngineeringIssue.parse(load(f)));
 export const saveIssue = (i: EngineeringIssue) => save(ISSUES, `${i.id}.json`, EngineeringIssue.parse(i));
+
+// #68 budget ledger: tasks and cost per idea and day, task depths, refused proposals
+const LEDGER = 'coordinator/ledger.json';
+export function ledger(): Ledger {
+  const path = join(root(), LEDGER);
+  return existsSync(path) ? { ...emptyLedger(), ...load(path) } : emptyLedger();
+}
+export const saveLedger = (l: Ledger) => save('coordinator', 'ledger.json', l);
 
 // #52 product critic reviews, one per candidate sha
 const REVIEWS = 'product-development/reviews';

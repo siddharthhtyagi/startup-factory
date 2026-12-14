@@ -22,5 +22,7 @@ export type Action =
   | { kind: 'cancelTask'; taskId: string; reason: string }
   | { kind: 'decisionRequest'; id: string; text: string; subject: { issueId?: string; hypothesisId?: string } }
   | { kind: 'reject'; subject: string; reason: string }
+  /** #68: a near-duplicate proposal is merged into an open task as a note instead of becoming a task */
+  | { kind: 'noteOnTask'; taskId: string; text: string }
   /** #45: every gate passed; the executor merges `sha` into `into` (never main) and records the merge sha. */
   | { kind: 'mergeCandidate'; issueId: string; sha: string; into: string; gates: { gate: string; ok: boolean; reason: string }[] };
