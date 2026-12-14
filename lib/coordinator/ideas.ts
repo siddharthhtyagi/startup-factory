@@ -83,7 +83,7 @@ export function onMarketResearch(input: { ideaId: string; idea: string; evidence
 /** product has questions only customers can answer: send them to customer development */
 export function onProductScan(input: { ideaId: string; idea: string; questions: string[]; revision: string; scanTaskId: string; from?: string }): CreateTask[] {
   const from = input.from ?? 'scan';
-  return input.questions
+  const questions = input.questions
     .map((q) => q.trim())
     .filter(Boolean)
     .slice(0, MAX_QUESTIONS)
@@ -96,6 +96,17 @@ export function onProductScan(input: { ideaId: string; idea: string; questions: 
         meta: meta('customer', 'CUSTOMER_RESEARCH', 'customer-question', input.revision, CUSTOMER),
       }),
     );
+  if (!questions.length) return [];
+  // #41 product's next step waits on the Board until customer development has answered every question
+  const plan = task({
+    id: `product-plan:${input.ideaId}:${from}`,
+    channel: 'product-development',
+    text: `Plan the first version with customer development's answers${tail(input.ideaId, input.idea, `\nRE: ${input.scanTaskId}`)}`,
+    labels: { capability: 'product-plan', step: 'plan' },
+    needs: questions.map((q) => q.id),
+    meta: meta('product', 'FEATURE', 'product-plan', input.revision, [getTarget().product_path]),
+  });
+  return [...questions, plan];
 }
 
 /** #77 agents ask the founder directly; the answer becomes context for every later agent */
@@ -125,6 +136,26 @@ export function onBuildMessage(input: { ideaId: string; idea: string; threadId: 
     meta: meta('product', 'FEATURE', 'builder-reply', input.revision, [getTarget().product_path]),
   });
 }
+
+/** #76 every idea gets built: its own folder, so ideas never touch each other's code */
+export const buildPath = (ideaId: string) => `builds/${ideaId.replace(/[^\w.-]+/g, '-')}/`;
+
+/** #76 once product has a plan, engineering builds its first version from it */
+export function onPlan(input: { ideaId: string; idea: string; plan: string; revision: string; planTaskId: string }): CreateTask[] {
+  const plan = input.plan.trim();
+  if (!plan) return [];
+  return [
+    task({
+      id: `idea-build:${input.ideaId}`,
+      channel: 'product-development',
+      text: `Build the first version in ${buildPath(input.ideaId)}\n\nPlan: ${plan}${tail(input.ideaId, input.idea, `\nRE: ${input.planTaskId}`)}`,
+      labels: { capability: 'idea-build', step: 'build' },
+      meta: meta('product', 'FEATURE', 'idea-build', input.revision, [buildPath(input.ideaId)]),
+    }),
+  ];
+}
+
+export const planOf = (text: string) => text.match(/\nPlan: ([\s\S]*?)(?=\n\nREF: |$)/)?.[1]?.trim() ?? '';
 
 // tasks carry the idea as REF and IDEA lines, so any worker can follow the thread of one idea
 export const ideaOf = (text: string) => text.match(/\nIDEA: ([\s\S]*?)(?=\nRE: |\n\n```|$)/)?.[1]?.trim() ?? '';

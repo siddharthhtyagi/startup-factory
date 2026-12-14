@@ -10,7 +10,9 @@ import { ProductDecision, ProductReview } from '../lib/domain/schemas';
 import { z } from 'zod';
 import type { EngineeringIssue, SfTaskMeta } from '../lib/domain/schemas';
 import { runEngineering } from '../lib/engineering/engineer';
-import { getTarget } from '../lib/target';
+import { getTarget, repoUrl } from '../lib/target';
+import { buildPassed, buildTestLine, testBuild } from '../lib/verification/build-test';
+import { buildPath, ideaOf, planOf, refOf } from '../lib/coordinator/ideas';
 import { computeVerdict, trustedTestNames, type VerificationReport } from '../lib/verification/verdict';
 import { verificationSummary, verifyCandidate, writeReport } from '../lib/verification/verify';
 import { extractJson, type Ask } from './droid';
@@ -74,6 +76,47 @@ export const engineer: Worker = {
       ? `${issue.id}: pushed ${r.branch} @ ${r.sha.slice(0, 7)} (${r.changedPaths.join(', ')})`
       : `${issue.id}: rejected, ${r.reason}`;
     return { summary, actions };
+  },
+};
+
+/** #76 the first version of an idea, built from product's plan */
+export function ideaBuildPrompt(idea: string, plan: string): string {
+  return `You are the engineer on a new startup. Build the first working version of this product in the current folder.
+The founder's idea: ${idea}
+Product's plan, based on what customer development learned: ${plan}
+
+Rules:
+- Work only in the current folder. Create it from scratch: README.md (what it is, who it is for, how to run it), the code, and at least one test.
+- Use only Node's standard library and plain HTML, CSS and JavaScript. No npm dependencies, no network calls, no secrets.
+- Keep it small and runnable: "node --test" must pass, and the README says how to open or run the app.
+- Do not commit or push. Do not touch anything outside the current folder.`;
+}
+
+/** GitHub's view of every line a candidate changed */
+export const compareUrl = (branch: string) => `https://github.com/${getTarget().repo}/compare/main...${branch}`;
+
+export const ideaBuilder: Worker = {
+  name: 'engineer-1',
+  channel: 'product-development',
+  capability: 'idea-build',
+  async run({ taskId, text, step, stage }) {
+    const ref = refOf(text);
+    const plan = planOf(text);
+    if (!plan) throw new Error('build task has no plan');
+    stage(1);
+    step(`Building in ${buildPath(ref)} on its own branch`);
+    stage(2);
+    const r = await runEngineering({ repoRoot: repoRoot(), taskId, prompt: ideaBuildPrompt(ideaOf(text), plan), productPath: buildPath(ref) });
+    if (!r.ok) throw new Error(r.reason);
+    stage(3);
+    r.changedPaths.slice(0, 8).forEach((p) => step(`wrote ${p}`));
+    stage(4);
+    step('Running its tests in a Vercel Sandbox');
+    const t = await testBuild({ repoUrl: repoUrl(getTarget()), branch: r.branch, dir: buildPath(ref).replace(/\/$/, '') });
+    const built = `Built the first version: ${r.changedPaths.length} files in ${buildPath(ref)} on ${r.branch} @ ${r.sha.slice(0, 7)}. ${buildTestLine(t)} See every line: ${compareUrl(r.branch)}`;
+    // a build whose tests fail or never ran is not done: it fails, so it lands in "Needs you"
+    if (!buildPassed(t)) throw new Error(`${built}\n\n${t.output.slice(-1500)}`);
+    return { summary: built, actions: [] };
   },
 };
 

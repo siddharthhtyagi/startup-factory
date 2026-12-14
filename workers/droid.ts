@@ -38,6 +38,8 @@ const askOnce: Ask = async (prompt, opts = {}) => {
     for await (const msg of session.stream(prompt)) {
       if (msg.type === DroidMessageType.Assistant) text += msg.text;
       if (msg.type === DroidMessageType.ToolCall) opts.onStep?.(describeTool(msg.name, msg.input));
+      // #54 the sites a search or read actually returned, so the founder can check the sources
+      if (msg.type === DroidMessageType.ToolResult && !msg.isError) sourcesOf(msg.toolName, msg.content).forEach((u) => opts.onStep?.(`Found: ${u}`));
       if (msg.type === DroidMessageType.Result && !msg.success) throw new Error(msg.error?.message ?? msg.subtype);
     }
     return text;
@@ -51,12 +53,46 @@ const askOnce: Ask = async (prompt, opts = {}) => {
 // some models call tools through a Script tool, so look inside its input for the real call
 const LABEL: Record<string, string> = { WebSearch: 'Searching the web', FetchUrl: 'Reading', Read: 'Reading file', LS: 'Listing folder', Grep: 'Searching code', Glob: 'Finding files' };
 export function describeTool(name: string, input: unknown) {
-  const raw = JSON.stringify(input ?? {});
-  const inner = raw.match(/\b(WebSearch|FetchUrl|Read|LS|Grep|Glob)\b/)?.[1];
+  let raw = JSON.stringify(input ?? {});
+  // inside a Script, look only at the real web or file call, not tool discovery
+  const call = raw.match(/tools\.(WebSearch|FetchUrl|Read|LS|Grep|Glob)\s*\(/);
+  if (name === 'Script' && call) raw = raw.slice(call.index);
+  const inner = call?.[1] ?? raw.match(/\b(WebSearch|FetchUrl|Read|LS|Grep|Glob)\b/)?.[1];
   const tool = name === 'Script' && inner ? inner : name;
-  const arg = raw.match(/\\?"(?:query|url|file_path|path|pattern)\\?"\s*:\s*\\?"([^"\\]{3,160})/)?.[1] ?? raw.match(/https?:\/\/[^\s"'\\]+/)?.[0];
-  if (tool === 'Script' && !arg) return 'Running a research script';
+  // a research script loops over its own list of queries: name those, never the code
+  if (name === 'Script' && tool === 'WebSearch') {
+    const qs = queriesIn(input);
+    if (qs.length) return `Searching the web: ${qs.slice(0, 3).join(' · ')}`.slice(0, 240);
+  }
+  const arg =
+    raw.match(/\\?"?\b(?:query|url|file_path|path|pattern)\\?"?\s*:\s*\\?["'`](?!select:)([^"'`\\]{3,160})/)?.[1] ??
+    raw.match(/https?:\/\/[^\s"'\\]+/)?.[0] ??
+    (tool === 'WebSearch' && name !== 'Script' ? firstString(input) : undefined);
+  if (tool === 'Script') return 'Running a research script';
   return `${LABEL[tool] ?? tool}${arg ? `: ${arg.slice(0, 120)}` : ''}`;
+}
+
+const firstString = (v: unknown): string | undefined =>
+  typeof v === 'string' ? (v.trim().length > 2 ? v.trim() : undefined) : Array.isArray(v) ? v.map(firstString).find(Boolean) : v && typeof v === 'object' ? Object.values(v).map(firstString).find(Boolean) : undefined;
+
+/** the plain-language search strings in a script: quoted, several words, no code, no tool names */
+export function queriesIn(input: unknown): string[] {
+  const texts: string[] = [];
+  const walk = (v: unknown): void => {
+    if (typeof v === 'string') texts.push(v);
+    else if (v && typeof v === 'object') Object.values(v).forEach(walk);
+  };
+  walk(input);
+  const strs = texts.flatMap((t) => [...t.matchAll(/(["'`])([^"'`\n]{6,140})\1/g)].map((m) => m[2].trim()));
+  return [...new Set(strs.filter((q) => /\s/.test(q) && !/^https?:|select:|tools\.|[{}();=]|=>/.test(q)))];
+}
+
+/** up to 4 distinct page urls from a web search or page read (search engines and assets are not sources) */
+export function sourcesOf(toolName: string, content: unknown): string[] {
+  if (!/WebSearch|FetchUrl|Script/.test(toolName)) return [];
+  const urls = (JSON.stringify(content ?? '').match(/https?:\/\/[^\s"'\\)<>\]]+/g) ?? []).map((u) => u.replace(/[.,;]+$/, ''));
+  const keep = urls.filter((u) => !/\.(png|jpe?g|gif|svg|webp|ico|css|js)(\?|$)/i.test(u) && !/(google|bing|duckduckgo)\.com\/search/.test(u));
+  return [...new Set(keep)].slice(0, 4);
 }
 
 // models sometimes wrap json in prose or a code fence

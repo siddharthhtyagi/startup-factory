@@ -61,7 +61,16 @@ describe('runEngineering (#11)', () => {
     expect(remoteBranches()).toBe('main');
   });
 
-  it('rejects an empty diff', async () => {
+  it('#76 builds a new idea in its own folder, created on the fly, and keeps it there', async () => {
+    const write: Agent = async (cwd) => put(cwd, 'README.md', 'hello\n');
+    const r = await runEngineering({ repoRoot: repo, taskId: 'idea-build:loop-a', prompt: 'p', agent: write, productPath: 'builds/loop-a/' });
+    expect(r).toMatchObject({ ok: true, changedPaths: ['builds/loop-a/README.md'] });
+    const escape: Agent = async (cwd, p) => { await write(cwd, p); await edit('demo-product/src/incidents.ts')(cwd, p); };
+    const bad = await runEngineering({ repoRoot: repo, taskId: 'idea-build:loop-b', prompt: 'p', agent: escape, productPath: 'builds/loop-b/' });
+    expect(bad).toMatchObject({ ok: false, reason: expect.stringContaining('(only builds/loop-b/ may change)') });
+  });
+
+    it('rejects an empty diff', async () => {
     const r = await runEngineering({ repoRoot: repo, taskId: 't4', prompt: 'p', agent: async () => {} });
     expect(r).toMatchObject({ ok: false, reason: expect.stringContaining('empty diff') });
   });

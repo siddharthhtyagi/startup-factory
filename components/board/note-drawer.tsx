@@ -141,7 +141,7 @@ export function NoteDrawer({ note, onClose }: { note: Note | null; onClose: () =
               {note.result && (
                 <section>
                   <h3 className="text-xs font-semibold tracking-wider text-zinc-500 uppercase">Result</h3>
-                  <p className="mt-2 text-sm leading-relaxed whitespace-pre-line text-zinc-800">{note.result}</p>
+                  <p className="mt-2 text-sm leading-relaxed whitespace-pre-line break-words text-zinc-800"><Linked text={note.result} /></p>
                 </section>
               )}
 
@@ -252,6 +252,19 @@ function FounderActions({ note, onDone }: { note: Note; onDone: () => void }) {
       </div>
       <p className="mt-2 text-xs text-rose-800/80">{error ?? options.map((o) => `${o.label}: ${o.hint}`).join(' ')}</p>
     </section>
+  );
+}
+
+/** #76 links in a result (the build's compare view) open on GitHub */
+function Linked({ text }: { text: string }) {
+  return text.split(/(https:\/\/\S+)/).map((part, i) =>
+    part.startsWith('https://') ? (
+      <a key={i} href={part} target="_blank" rel="noreferrer" className="font-medium text-blue-700 underline underline-offset-2">
+        {part.includes('/compare/') ? 'See every line it wrote on GitHub' : part}
+      </a>
+    ) : (
+      part
+    ),
   );
 }
 

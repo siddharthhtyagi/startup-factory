@@ -3,7 +3,7 @@ import { onCritique, onHypothesisGenerated } from '../lib/coordinator/rules';
 import type { Action } from '../lib/coordinator/actions';
 import { onHypothesisSuperseded } from '../lib/coordinator/stale';
 import { onStrategy, strategyTasks } from '../lib/coordinator/strategy';
-import { focusOf, ideaOf, onFounderQuestions, refOf, RESEARCH, onMarketResearch, onProductScan } from '../lib/coordinator/ideas';
+import { focusOf, ideaOf, onFounderQuestions, refOf, RESEARCH, onMarketResearch, onPlan, onProductScan } from '../lib/coordinator/ideas';
 import { Critique, Hypothesis, type Channel, type SfTaskMeta } from '../lib/domain/schemas';
 import { resolve } from 'node:path';
 import { getTarget } from '../lib/target';
@@ -12,7 +12,7 @@ import { extractJson, type Ask } from './droid';
 import { loadPrompt } from '../lib/prompts';
 import { enforceIndependence } from '../lib/coordinator/evidence';
 import * as store from './store';
-import { engineer, productCritic, verifier } from './build';
+import { engineer, ideaBuilder, productCritic, verifier } from './build';
 
 // context: what the other team already learned about the same idea. this is how the two teams stay in sync
 export type Job = {
@@ -335,6 +335,32 @@ Be concrete: what you would build first, how, what you still need from them. Kee
   },
 };
 
+// #41 waits on the Board (needs) until customer development has answered every question, then plans with the answers
+const productPlanner: Worker = {
+  name: 'engineer-1',
+  channel: 'product-development',
+  capability: 'product-plan',
+  async run({ taskId, text, meta, ask, context, step, stage }) {
+    const idea = ideaOf(text);
+    stage(1);
+    if (!context.includes('Customer development:')) throw new Error('resumed without any answer from customer development');
+    stage(2);
+    const reply = await ask(`You are a product engineer. ${GUARD}
+The founder's idea: ${idea}
+Product development asked customer development some questions and waited for the answers. They are below.
+${context}
+Plan the smallest first version worth building, based on what customers said. Say which answers changed the plan.
+Shape: {"plan": string, "changedBy": string[]}`);
+    const p = z.object({ plan: z.string().min(1), changedBy: upTo(z.string(), 4).default([]) }).parse(extractJson(reply));
+    p.changedBy.forEach((c) => step(`Because customers said: ${c}`));
+    return {
+      summary: `Resumed after customer development answered. ${p.plan}${p.changedBy.length ? ` Changed by: ${p.changedBy.join(' / ')}` : ''}`,
+      // #76 the plan is not the end: engineering builds it
+      actions: onPlan({ ideaId: refOf(text), idea, plan: p.plan, revision: meta.knowledgeRevision, planTaskId: taskId }),
+    };
+  },
+};
+
 const questionAnswerer: Worker = {
   name: 'researcher-2',
   channel: 'customer-development',
@@ -388,4 +414,4 @@ const strategist: Worker = {
 };
 
 // engineer-1 (#11) and verifier-1 (#12) live in ./build
-export const WORKERS: Worker[] = [...researchWorkers, synthesizer, builder, productScanner, productStrategist, questionAnswerer, researcher, critic, strategist, engineer, productCritic, verifier];
+export const WORKERS: Worker[] = [...researchWorkers, synthesizer, builder, productScanner, productStrategist, productPlanner, questionAnswerer, researcher, critic, strategist, engineer, ideaBuilder, productCritic, verifier];
