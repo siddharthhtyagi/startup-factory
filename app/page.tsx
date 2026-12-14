@@ -5,6 +5,8 @@ import { IdeaChat } from '@/components/dashboard/idea-chat';
 import { ideaChatEnabled, passcodeRequired } from '@/lib/idea-gate';
 import { TaskBoard } from '@/components/board/task-board';
 import { BuildChat } from '@/components/board/build-chat';
+import { AutoRefresh } from '@/components/board/auto-refresh';
+import { Plus } from 'lucide-react';
 import { readBoard } from '@/lib/dashboard/board-read';
 import { previewTasks } from '@/lib/dashboard/preview';
 import { readEvidence } from '@/lib/dashboard/evidence-read';
@@ -71,8 +73,8 @@ async function Page({ searchParams }: { searchParams: Search }) {
   const done = view.notes.filter((n) => n.column === 'done').length;
 
   return (
-    <div className="space-y-8 pb-20">
-      <Hero compact hasIdea />
+    <div className="mt-8 space-y-8 pb-20">
+      <AutoRefresh />
       {preview > 0 && (
         <p className="mx-auto max-w-2xl rounded-lg border border-sky-200 bg-sky-50 p-3 text-center text-sm text-sky-900">
           Preview: {preview} made-up notes to show how the board holds up at scale. Nothing here is on the Board.
@@ -88,12 +90,12 @@ async function Page({ searchParams }: { searchParams: Search }) {
             {done} task{done === 1 ? '' : 's'} done ·{' '}
             <Link href="/done" className="underline-offset-2 hover:underline">
               see them
-            </Link>{' '}
-            ·{' '}
-            <Link href="/" className="underline-offset-2 hover:underline">
-              new idea
             </Link>
           </p>
+          <Link href="/" className="mt-3 inline-flex items-center gap-1 rounded-full border border-black/10 px-3 py-1 text-xs font-medium text-zinc-600 hover:bg-zinc-50">
+            <Plus className="size-3" />
+            New idea
+          </Link>
         </div>
       )}
       {view.idea && <BuildChat ideaRef={ref} idea={view.idea} />}
