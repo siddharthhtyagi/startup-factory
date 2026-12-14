@@ -8,7 +8,27 @@ import { AutonomyLevel, DroidMessageType, createSession } from '@factory/droid-s
 export type AskOptions = { web?: boolean; cwd?: string; onStep?: (step: string) => void };
 export type Ask = (prompt: string, opts?: AskOptions) => Promise<string>;
 
+/** the Factory API sometimes reports itself busy for a moment. these errors are worth waiting out, not failing on */
+export const isTransient = (e: unknown) =>
+  /temporarily unavailable|unreachable|timed out|too many|rate.?limit|try again|ECONNRESET|ETIMEDOUT|socket hang up|\b50[234]\b/i.test(e instanceof Error ? e.message : String(e));
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+export const BACKOFF_MS = [10_000, 30_000, 60_000];
+
+// a busy API waits and retries (10s, 30s, 60s, plus jitter so parallel agents do not retry in lockstep)
 export const askDroid: Ask = async (prompt, opts = {}) => {
+  for (let i = 0; ; i++) {
+    try {
+      return await askOnce(prompt, opts);
+    } catch (error) {
+      if (!isTransient(error) || i >= BACKOFF_MS.length) throw error;
+      opts.onStep?.(`Factory API busy, waiting ${BACKOFF_MS[i] / 1000}s and trying again`);
+      await sleep(BACKOFF_MS[i] + Math.random() * 5_000);
+    }
+  }
+};
+
+const askOnce: Ask = async (prompt, opts = {}) => {
   if (!process.env.FACTORY_API_KEY?.trim()) throw new Error('FACTORY_API_KEY is not set');
   const cwd = opts.cwd ?? mkdtempSync(join(tmpdir(), 'sf-'));
   const modelId = process.env.DROID_MODEL?.trim();

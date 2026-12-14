@@ -4,7 +4,7 @@ import { pathToFileURL } from 'node:url';
 import { boardName, demoTag } from '../lib/board-name';
 import { board, type Board } from '@vercel/board';
 import { apply, createTask, readMeta, setupSchema, type Handle } from './apply';
-import { askDroid, type Ask } from './droid';
+import { askDroid, isTransient, type Ask } from './droid';
 import { WORKERS, type Worker } from './profiles';
 import { stagesFor } from '../lib/board/stages';
 import * as store from './store';
@@ -139,9 +139,10 @@ export async function runOne(b: Board, worker: Worker, ask: Ask): Promise<boolea
         outcome = await worker.run({ taskId: claim.task.id, text: claim.task.text, meta, ask: fixAsk, context, step, stage, readThread: (id) => readChat(sf, id), openTaskIds: () => openTaskIds(sf) });
       } catch (error) {
         lastError = error instanceof Error ? error.message : String(error);
-        if (attempt === tries) throw error;
+        // askDroid already waited out a busy API, so another attempt now would only fail again
+        if (attempt === tries || isTransient(error)) throw error;
         console.warn(`${worker.name} attempt ${attempt} failed, retrying: ${lastError.slice(0, 200)}`);
-        post(`▸ Attempt ${attempt} did not work, trying again`);
+        post(`▸ Attempt ${attempt} did not work (${lastError.slice(0, 120)}), trying again`);
       }
     }
     const { summary, actions, replies, state } = outcome!;
@@ -157,6 +158,13 @@ export async function runOne(b: Board, worker: Worker, ask: Ask): Promise<boolea
     console.log(`${worker.name} completed: ${summary}`);
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
+    // a busy Factory API is not the founder's problem: hand the task back to Up next for the next free agent
+    if (isTransient(error)) {
+      console.warn(`${worker.name} handing ${claim.task.id} back, Factory API busy: ${reason}`);
+      await sf.reply(claim.task.id, '▸ Factory API was busy, handed back to Up next to try again').catch(() => {});
+      await claim.release().catch(() => claim.fail(reason.slice(0, 500)));
+      return true;
+    }
     // instead of failing, hand it to the founder with the reason. their note comes back in the next prompt
     console.error(`${worker.name} needs the founder: ${reason}`);
     await claim
