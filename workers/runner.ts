@@ -8,6 +8,7 @@ import { askDroid, type Ask } from './droid';
 import { WORKERS, type Worker } from './profiles';
 import { stagesFor } from '../lib/board/stages';
 import * as store from './store';
+import { answerSweeps } from './sweeps';
 
 const LEASE_S = 300;
 
@@ -181,8 +182,15 @@ async function main() {
 
   // the pool: every agent runs its own loop at the same time, so both teams work in parallel
   console.log(`pool of ${workers.length} agents: ${workers.map((w) => w.name).join(', ')}`);
-  await Promise.all(
-    workers.map(async (w) => {
+  await Promise.all([
+    // #65 answer scheduled sweep posts (npm run sweeps -- --schedule creates the schedules)
+    (async () => {
+      for (;;) {
+        await answerSweeps(b).catch((e) => console.error(`sweeps error: ${e instanceof Error ? e.message : e}`));
+        await new Promise((r) => setTimeout(r, 30_000));
+      }
+    })(),
+    ...workers.map(async (w) => {
       for (;;) {
         const worked = await runOne(b, w, askDroid).catch((e) => {
           console.error(`${w.name} error: ${e instanceof Error ? e.message : e}`);
@@ -191,7 +199,7 @@ async function main() {
         if (!worked) await new Promise((r) => setTimeout(r, 2000));
       }
     }),
-  );
+  ]);
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) await main();
