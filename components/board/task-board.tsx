@@ -88,7 +88,7 @@ function AgentsNow({ agents, away, onOpen }: { agents: BoardView['agents']; away
       </div>
       <ul className="flex flex-wrap gap-2">
         {agents.map((a) => (
-          <li key={a.name} className="relative size-9 rounded-full border border-dashed border-zinc-300" title={a.task ? `${a.name}: ${a.task.title}` : `${a.name} is resting`}>
+          <li key={a.name} className="relative size-9 rounded-full border border-dashed border-zinc-300" title={a.task ? `${a.name} · ${a.task.job}: ${a.task.title}` : `${a.name} is resting. Can do: ${a.jobs.join(', ')}`}>
             {away.has(a.name) ? null : a.task ? (
               <button type="button" onClick={() => onOpen(a.task!.id)} className="block rounded-full" aria-label={`${a.name} is working`}>
                 <AgentBot name={a.name} team={a.team} working />
@@ -99,6 +99,19 @@ function AgentsNow({ agents, away, onOpen }: { agents: BoardView['agents']; away
           </li>
         ))}
       </ul>
+      {busy > 0 && (
+        <ul className="flex w-full flex-wrap gap-1.5">
+          {agents
+            .filter((a) => a.task)
+            .map((a) => (
+              <li key={a.name}>
+                <button type="button" onClick={() => onOpen(a.task!.id)} className="rounded-full bg-zinc-100 px-2.5 py-1 text-xs text-zinc-700 hover:bg-zinc-200">
+                  <span className="font-medium">{a.name}</span> · {a.task!.job}
+                </button>
+              </li>
+            ))}
+        </ul>
+      )}
     </div>
   );
 }

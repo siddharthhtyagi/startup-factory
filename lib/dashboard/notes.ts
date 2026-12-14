@@ -34,7 +34,7 @@ export type Handoff = { id: string; from: Team | 'orchestrator'; to: Team; title
 /** #41 product asked customer development, then its next task waited for the answers */
 export type QuestionLoop = { planId: string; asked: number; answered: number; resumed: 'waiting' | 'resumed' | 'done' };
 /** one profile on the roster, and what it holds on the Board right now (#54) */
-export type Agent = { name: string; team: Team; task: { id: string; title: string; ref: string | null } | null };
+export type Agent = { name: string; team: Team; jobs: string[]; task: { id: string; title: string; ref: string | null; job: string } | null };
 export type BoardView = { ref: string | null; idea: string | null; notes: Note[]; handoffs: Handoff[]; loops: QuestionLoop[]; agents: Agent[] };
 
 const TEAM_OF_CHANNEL: Record<string, Team> = {
@@ -63,6 +63,27 @@ const WORKER: Record<string, string> = {
   verification: 'verifier-1',
   strategy: 'strategist-1',
 };
+
+// one profile can hold several jobs (engineer-1 scans, plans, chats and builds), so the UI names the job it is on
+export const JOB: Record<string, string> = {
+  'competitor-research': 'researching competitors',
+  'social-research': 'listening to customers online',
+  'risk-research': 'arguing why it could fail',
+  'market-research': 'sizing the market',
+  'product-strategy': 'shaping the product strategy',
+  'builder-reply': 'chatting with you about the build',
+  'customer-question': 'answering product questions',
+  'customer-research': 'writing customer hypotheses',
+  'customer-critique': 'critiquing the customer findings',
+  'product-scan': 'scanning the product',
+  'product-plan': 'planning the first version',
+  'idea-build': 'building the first version',
+  engineering: 'writing code',
+  'product-critique': 'reviewing the code',
+  verification: 'running the tests',
+  strategy: 'writing the strategy',
+};
+const jobsOf = (name: string) => Object.entries(WORKER).filter(([, n]) => n === name).map(([cap]) => JOB[cap] ?? cap);
 
 const TEAM_OF_PROFILE: Record<string, Team> = {
   'researcher-1': 'customer',
@@ -191,7 +212,7 @@ export function agents(tasks: BoardTask[]): Agent[] {
   return names
     .map((name) => {
       const t = tasks.find((x) => x.state === 'claimed' && x.claimedBy === name);
-      return { name, team: TEAM_OF_PROFILE[name] ?? 'customer', task: t ? { id: t.id, title: strategyTitle(t.text) ?? titleOf(t.text), ref: refOf(t.text) } : null };
+      return { name, team: TEAM_OF_PROFILE[name] ?? 'customer', jobs: jobsOf(name), task: t ? { id: t.id, title: strategyTitle(t.text) ?? titleOf(t.text), ref: refOf(t.text), job: JOB[t.labels.capability ?? ''] ?? 'working' } : null };
     })
     .sort((a, b) => Number(!!b.task) - Number(!!a.task));
 }

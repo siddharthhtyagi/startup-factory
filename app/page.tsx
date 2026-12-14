@@ -7,6 +7,8 @@ import { TaskBoard } from '@/components/board/task-board';
 import { BuildChat } from '@/components/board/build-chat';
 import { AutoRefresh } from '@/components/board/auto-refresh';
 import { Plus } from 'lucide-react';
+import { cookies } from 'next/headers';
+import { parseProjects, PROJECTS_COOKIE, type Project } from '@/lib/visitor';
 import { readBoard } from '@/lib/dashboard/board-read';
 import { previewTasks } from '@/lib/dashboard/preview';
 import { readEvidence } from '@/lib/dashboard/evidence-read';
@@ -35,7 +37,7 @@ export default function Home({ searchParams }: { searchParams: Search }) {
   );
 }
 
-function Hero({ compact = false, hasIdea = false }: { compact?: boolean; hasIdea?: boolean }) {
+function Hero({ compact = false, hasIdea = false, projects = [] }: { compact?: boolean; hasIdea?: boolean; projects?: Project[] }) {
   return (
     <section className={compact ? 'mx-auto mt-8 max-w-2xl text-center' : 'mx-auto flex min-h-[78vh] max-w-2xl flex-col justify-center text-center'}>
       <h1 className={compact ? 'text-2xl font-semibold tracking-tight text-zinc-900' : 'text-4xl font-semibold tracking-tight text-zinc-900 sm:text-5xl'}>
@@ -50,6 +52,24 @@ function Hero({ compact = false, hasIdea = false }: { compact?: boolean; hasIdea
         <IdeaChat hasIdea={hasIdea} enabled={ideaChatEnabled()} needsPasscode={passcodeRequired()} />
       </div>
       {!compact && <DemoLinks />}
+      {projects.length > 0 && (
+        <div className="mt-8 text-left">
+          <p className="mb-2 text-xs font-semibold tracking-wider text-zinc-500 uppercase">Your projects</p>
+          <ul className="space-y-2">
+            {projects.map((p) => (
+              <li key={p.ref}>
+                <Link
+                  href={`/?idea=${encodeURIComponent(p.ref)}`}
+                  className="flex items-center justify-between gap-3 rounded-xl border border-black/5 bg-white/80 px-4 py-3 text-sm text-zinc-800 transition hover:border-zinc-300 hover:bg-white"
+                >
+                  <span className="truncate">{p.title}</span>
+                  <span className="shrink-0 text-xs text-zinc-400">{new Date(p.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </section>
   );
 }
@@ -75,7 +95,7 @@ function DemoLinks() {
 async function Page({ searchParams }: { searchParams: Search }) {
   // the board shows the idea named in the url, so every visit starts clean
   const ref = (await searchParams).idea ?? null;
-  if (!ref) return <Hero />;
+  if (!ref) return <Hero projects={parseProjects((await cookies()).get(PROJECTS_COOKIE)?.value)} />;
   await connection();
   let tasks: BoardTask[] = [];
   let error: string | null = null;

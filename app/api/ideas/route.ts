@@ -2,6 +2,8 @@
 import { onIdea } from '@/lib/coordinator/ideas';
 import { postTasks } from '@/lib/board/write';
 
+import { cookies } from 'next/headers';
+import { addProject, newVisitorId, parseProjects, PROJECTS_COOKIE, VISITOR_COOKIE } from '@/lib/visitor';
 import { createLimiter, ideaChatEnabled, passcodeOk } from '@/lib/idea-gate';
 
 const MAX_CHARS = 1500;
@@ -21,6 +23,12 @@ export async function POST(req: Request) {
   const revision = process.env.VERCEL_GIT_COMMIT_SHA || 'main';
   try {
     const ids = await postTasks(onIdea({ ideaId, text, revision }));
+    // remember the idea in this browser, so the visitor finds their projects again
+    const jar = await cookies();
+    const year = { httpOnly: true, sameSite: 'lax' as const, secure: process.env.NODE_ENV === 'production', path: '/', maxAge: 60 * 60 * 24 * 365 };
+    if (!jar.get(VISITOR_COOKIE)) jar.set(VISITOR_COOKIE, newVisitorId(), year);
+    const projects = addProject(parseProjects(jar.get(PROJECTS_COOKIE)?.value), { ref: ideaId, title: text, at: new Date().toISOString() });
+    jar.set(PROJECTS_COOKIE, JSON.stringify(projects), year);
     return Response.json({ ideaId, tasks: ids });
   } catch (error) {
     limiter.undo();
