@@ -59,7 +59,7 @@ export function NoteDrawer({ note, onClose }: { note: Note | null; onClose: () =
   return (
     <AnimatePresence>
       {note && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center p-4 sm:p-8">
+        <div className="fixed inset-0 z-40 flex items-center justify-center p-2 sm:p-8">
           <motion.div className="absolute inset-0 bg-zinc-950/30 backdrop-blur-[3px]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} />
           {/* same layoutId as the note on the board, so the note itself zooms up to fill the screen */}
           <motion.article
@@ -79,7 +79,7 @@ export function NoteDrawer({ note, onClose }: { note: Note | null; onClose: () =
                 {TEAM[note.team].label}
                 {note.from && <> · from {TEAM[note.from].label}</>}
               </p>
-              <h2 className="mt-2 pr-8 font-[family-name:var(--font-hand)] text-4xl leading-tight">{note.title}</h2>
+              <h2 className="mt-2 pr-8 font-[family-name:var(--font-hand)] text-3xl leading-tight sm:text-4xl">{note.title}</h2>
               <p className="mt-3 text-sm opacity-80">
                 {note.team === 'founder' && note.state === 'ready' ? 'Waiting for your decision' : (STATE[note.state] ?? note.state)}
                 {note.agent && (
@@ -91,7 +91,7 @@ export function NoteDrawer({ note, onClose }: { note: Note | null; onClose: () =
               </p>
             </div>
 
-            <div className="mx-4 mb-4 space-y-6 rounded-[3px] bg-white/70 p-6 text-zinc-900">
+            <div className="mx-2 mb-2 min-w-0 space-y-6 rounded-[3px] bg-white/70 p-4 text-zinc-900 sm:mx-4 sm:mb-4 sm:p-6">
               {strategy && <StrategyCard s={strategy} />}
               {note.column === 'you' && <FounderActions note={note} onDone={onClose} />}
 

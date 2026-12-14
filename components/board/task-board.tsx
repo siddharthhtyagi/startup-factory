@@ -27,7 +27,7 @@ export function TaskBoard({ view }: { view: BoardView }) {
             </span>
           </div>
         ))}
-        <div className="ml-auto flex min-w-0 flex-1 justify-end gap-2 overflow-x-auto">
+        <div className="flex min-w-0 basis-full gap-2 overflow-x-auto sm:ml-auto sm:flex-1 sm:basis-auto sm:justify-end">
           <AnimatePresence initial={false}>
             {view.handoffs.slice(-3).map((h) => (
               <motion.button
@@ -55,7 +55,7 @@ export function TaskBoard({ view }: { view: BoardView }) {
           {COLUMNS.map((col) => {
             const notes = view.notes.filter((n) => n.column === col.id);
             return (
-              <section key={col.id} className={cn('min-h-80 rounded-2xl p-3', col.id === 'you' && notes.length ? 'bg-rose-50/80 ring-1 ring-rose-200' : 'bg-black/[0.035]')}>
+              <section key={col.id} className={cn('min-h-40 rounded-2xl p-3 md:min-h-80', col.id === 'you' && 'order-first md:order-none', col.id === 'you' && notes.length ? 'bg-rose-50/80 ring-1 ring-rose-200' : 'bg-black/[0.035]')}>
                 <header className="mb-4 flex items-baseline justify-between px-1">
                   <h2 className="text-sm font-semibold text-zinc-800">{col.label}</h2>
                   <span className="text-xs tabular-nums text-zinc-400">{notes.length}</span>
@@ -99,7 +99,7 @@ function AgentsNow({ agents, ref_, onOpen }: { agents: BoardView['agents']; ref_
   const busy = agents.filter((a) => a.task).length;
   return (
     <div className="rounded-2xl border border-black/5 bg-white/70 p-3 backdrop-blur">
-      <div className="flex items-baseline justify-between px-1">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 px-1">
         <h2 className="text-sm font-semibold text-zinc-800">Agents working now</h2>
         <span className="text-xs text-zinc-500 tabular-nums">
           {busy} of {agents.length} holding a claim on the Board
@@ -116,7 +116,7 @@ function AgentsNow({ agents, ref_, onOpen }: { agents: BoardView['agents']; ref_
               title={a.task ? `${a.name}: ${a.task.title}${a.task.ref && !here ? ` (idea ${a.task.ref})` : ''}` : `${a.name} is idle`}
               className={cn(
                 'inline-flex max-w-72 items-center gap-2 rounded-full px-2.5 py-1 text-xs',
-                a.task ? cn(TEAM[a.team].chip, here && 'hover:ring-2 hover:ring-black/10') : 'bg-zinc-100 text-zinc-400',
+                a.task ? cn(TEAM[a.team].chip, here && 'hover:ring-2 hover:ring-black/10') : 'hidden bg-zinc-100 text-zinc-400 sm:inline-flex',
               )}
             >
               <span className={cn('size-2 shrink-0 rounded-full', a.task ? 'animate-pulse bg-current' : 'bg-zinc-300')} />
@@ -125,6 +125,11 @@ function AgentsNow({ agents, ref_, onOpen }: { agents: BoardView['agents']; ref_
             </Tag>
           );
         })}
+        {agents.length > busy && (
+          <span className="inline-flex items-center rounded-full bg-zinc-100 px-2.5 py-1 text-xs text-zinc-500 sm:hidden">
+            {agents.length - busy} idle
+          </span>
+        )}
       </div>
     </div>
   );

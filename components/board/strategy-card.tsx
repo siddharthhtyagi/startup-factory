@@ -121,14 +121,14 @@ export function StrategyCard({ s }: { s: StrategyView }) {
         <RecommendationBadge s={s} />
       </div>
       <Rationale text={s.rationale} />
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div className="rounded-lg bg-emerald-50 p-3">
+      <div className="grid min-w-0 gap-3 sm:grid-cols-2">
+        <div className="min-w-0 rounded-lg bg-emerald-50 p-3">
           <p className="flex items-center gap-1.5 text-xs font-semibold text-emerald-900">
             <ThumbsUp className="size-3.5" /> Who backs it
           </p>
           <Ids ids={s.forIds} />
         </div>
-        <div className="rounded-lg bg-rose-50 p-3">
+        <div className="min-w-0 rounded-lg bg-rose-50 p-3">
           <p className="flex items-center gap-1.5 text-xs font-semibold text-rose-900">
             <ThumbsDown className="size-3.5" /> Who pushes back
           </p>
