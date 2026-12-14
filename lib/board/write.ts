@@ -22,3 +22,22 @@ export async function postTasks(tasks: CreateTask[], as = 'orchestrator') {
   }
   return [...made.values()];
 }
+
+/** #77 the founder's build chat with the engineer: one thread per idea in #product-development */
+export async function findBuildThread(ref: string): Promise<{ id: string; replies: { id: string; text: string; createdAt: string }[] } | null> {
+  const b = sfBoard();
+  const { threads } = await b.threads({ channel: 'product-development', limit: 50 });
+  const root = threads.map((t) => t.message).find((m) => m.labels?.kind === 'build' && m.text.includes(`REF: ${ref}`));
+  if (!root) return null;
+  const { replies } = await b.thread(root.id);
+  return { id: root.id, replies: replies.map((r) => ({ id: r.id, text: r.text, createdAt: r.createdAt })) };
+}
+
+export async function openBuildThread(ref: string, idea: string) {
+  const found = await findBuildThread(ref);
+  if (found) return found.id;
+  const written = await sfBoard()
+    .as('founder')
+    .post('product-development', { id: `build-${ref}`, text: `Build chat: the founder pressed Build. engineer-1 is assigned.\n\nREF: ${ref}\nIDEA: ${idea}`, labels: { kind: 'build' } });
+  return written.id;
+}

@@ -36,3 +36,22 @@ describe('idea orchestrator', () => {
     expect(out[0].text).toContain('RE: scan-1');
   });
 });
+
+describe('#77 founder loop', () => {
+  it('asks the founder at most two questions per agent, in #decisions', async () => {
+    const { onFounderQuestions } = await import('./ideas');
+    const out = onFounderQuestions({ ideaId: 'i', idea: 'x', agent: 'researcher-1', questions: ['who exactly?', 'why you?', 'third', ''], revision: 'r' });
+    expect(out.map((t) => [t.channel, t.labels.capability])).toEqual([
+      ['decisions', 'founder-question'],
+      ['decisions', 'founder-question'],
+    ]);
+    expect(out[0].text).toMatch(/^researcher-1 asks you: who exactly\?/);
+  });
+
+  it('turns a founder message into a reply task for the engineer on the chat thread', async () => {
+    const { onBuildMessage } = await import('./ideas');
+    const t = onBuildMessage({ ideaId: 'i', idea: 'x', threadId: 'msg_9', revision: 'r', n: 3 });
+    expect(t).toMatchObject({ channel: 'product-development', labels: { capability: 'builder-reply' } });
+    expect(t.text).toContain('RE: msg_9');
+  });
+});

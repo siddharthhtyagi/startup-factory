@@ -10,7 +10,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
   }
 }
 
-type Action = 'retry' | 'approve' | 'reject' | 'unblock' | 'drop';
+type Action = 'retry' | 'approve' | 'reject' | 'unblock' | 'drop' | 'answer';
 
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const { id } = await ctx.params;
@@ -19,11 +19,16 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   const why = (note ?? '').trim().slice(0, 500);
   try {
     // the note goes on the thread first, so the agent reads it when it picks the task back up
-    if (why && action !== 'drop') await founder.reply(id, `Founder: ${why}`);
+    if (action === 'answer' && !why) return Response.json({ error: 'Type your answer first.' }, { status: 400 });
+    if (why && action !== 'drop' && action !== 'answer') await founder.reply(id, `Founder: ${why}`);
     if (action === 'retry') await founder.tasks.reopen(id); // failed task goes back to Up next
     else if (action === 'unblock') await founder.tasks.unblock(id); // back to Up next, with the founder's note
     else if (action === 'drop') await founder.tasks.cancel(id, why || 'dropped by the founder');
-    else if (action === 'approve' || action === 'reject') {
+    else if (action === 'answer') {
+      // an agent asked the founder something: the answer becomes the task result, which every later agent reads
+      const claim = await founder.tasks.claim(id, { lease: 60 });
+      await claim.complete(`Founder answered: ${why}`.slice(0, 1000));
+    } else if (action === 'approve' || action === 'reject') {
       // a decision is a task too: the founder claims it and completes it with the answer
       const claim = await founder.tasks.claim(id, { lease: 60 });
       await claim.complete(`${action === 'approve' ? 'Approved' : 'Rejected'} by the founder${why ? `: ${why}` : ''}`.slice(0, 1000));
