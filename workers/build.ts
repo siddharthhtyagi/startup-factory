@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { onMergeCheck } from '../lib/coordinator/merge';
-import { strategyTasks } from '../lib/coordinator/strategy';
+import { strategyTasks, withAdvice } from '../lib/coordinator/strategy';
 import { onEngineeringResult, onProductReview, onVerification, outOfScopePaths, revisionNotes } from '../lib/coordinator/rules';
 import { ProductDecision, ProductReview } from '../lib/domain/schemas';
 import { z } from 'zod';
@@ -69,7 +69,7 @@ export const engineer: Worker = {
   async run({ taskId, meta }) {
     const issue = issueForEngineering(meta, store.issues());
     const r = await runEngineering({ repoRoot: repoRoot(), taskId, prompt: engineeringPrompt(issue) });
-    const actions = onEngineeringResult({ issue, sha: r.ok ? r.sha : '', changedPaths: r.changedPaths, knowledgeRevision: meta.knowledgeRevision });
+    const actions = withAdvice(onEngineeringResult({ issue, sha: r.ok ? r.sha : '', changedPaths: r.changedPaths, knowledgeRevision: meta.knowledgeRevision }), meta.knowledgeRevision);
     const summary = r.ok
       ? `${issue.id}: pushed ${r.branch} @ ${r.sha.slice(0, 7)} (${r.changedPaths.join(', ')})`
       : `${issue.id}: rejected, ${r.reason}`;
@@ -130,7 +130,7 @@ export const verifier: Worker = {
     const changedPaths = git('diff', '--name-only', git('merge-base', 'origin/main', sha), sha).split('\n').filter(Boolean);
     const merge = onMergeCheck({ issue: approved.issue, hypotheses: store.hypotheses(), verdict, critic: { required: true, review: criticReview(sha) }, changedPaths });
     summary += `\n\nmerge gate → ${merge.state}\n${merge.gates.map((g) => `${g.ok ? '✓' : '✗'} ${g.gate}: ${g.reason}`).join('\n')}`;
-    return { summary, actions: [...actions, ...merge.actions], state: merge.state };
+    return { summary, actions: [...actions, ...withAdvice(merge.actions, meta.knowledgeRevision)], state: merge.state };
   },
 };
 
@@ -195,6 +195,6 @@ export const productCritic: Worker = {
       ...review.scopeViolations.map((v) => `scope: ${v}`),
       ...review.risks.map((v) => `risk: ${v}`),
     ].join('\n');
-    return { summary, actions: onProductReview({ issue, review, knowledgeRevision: meta.knowledgeRevision }) };
+    return { summary, actions: withAdvice(onProductReview({ issue, review, knowledgeRevision: meta.knowledgeRevision }), meta.knowledgeRevision) };
   },
 };

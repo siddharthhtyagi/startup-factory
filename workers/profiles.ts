@@ -342,7 +342,8 @@ const strategist: Worker = {
     }));
     stage(2);
     const rec = extractJson(reply) as Record<string, unknown>;
-    const actions = onStrategy({ taskId, hypothesisId, rec, knownEvidenceIds: store.evidence().map((e) => e.id) });
+    const aboutDecision = text.match(/^DECISION: (\S+)/m)?.[1];
+    const actions = onStrategy({ taskId, hypothesisId, rec, knownEvidenceIds: store.evidence().map((e) => e.id), aboutDecision });
     const ok = actions[0]?.kind === 'decisionRequest';
     return { summary: ok ? `${rec.recommendation}: ${rec.rationale}` : `rejected: ${(actions[0] as { reason?: string }).reason}`, actions };
   },
