@@ -49,7 +49,26 @@ function Hero({ compact = false, hasIdea = false }: { compact?: boolean; hasIdea
       <div className={compact ? 'mt-4 text-left' : 'mt-8 text-left'}>
         <IdeaChat hasIdea={hasIdea} enabled={ideaChatEnabled()} needsPasscode={passcodeRequired()} />
       </div>
+      {!compact && <DemoLinks />}
     </section>
+  );
+}
+
+// #81 judges need a finished run in under a minute; ideas typed here are public on /done
+function DemoLinks() {
+  const demoRef = process.env.SF_DEMO_REF?.trim();
+  return (
+    <p className="mt-3 text-center text-xs text-zinc-500">
+      Demo: ideas you submit are visible to others on this site.
+      {demoRef && (
+        <>
+          {' '}
+          <Link href={`/?idea=${encodeURIComponent(demoRef)}`} className="font-medium text-zinc-800 underline underline-offset-2 hover:text-zinc-950">
+            See a completed run →
+          </Link>
+        </>
+      )}
+    </p>
   );
 }
 
