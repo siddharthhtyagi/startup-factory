@@ -4,7 +4,7 @@ import { parseStrategy } from '@/lib/dashboard/strategy-view';
 import { StrategyCard } from './strategy-card';
 import { AnimatePresence, motion } from 'motion/react';
 import { Check, ExternalLink, FileCode, GitCompare, Search, X } from 'lucide-react';
-import { hasProof, linkParts, proofOf, type Proof } from '@/lib/dashboard/proof';
+import { hasProof, linkParts, looksLikeCode, proofOf, type Proof } from '@/lib/dashboard/proof';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import type { Note } from '@/lib/dashboard/notes';
@@ -127,7 +127,7 @@ export function NoteDrawer({ note, onClose }: { note: Note | null; onClose: () =
                           {st.status === 'current' && <span className="ml-2 text-xs font-normal text-sky-600">in progress</span>}
                           {st.status === 'failed' && <span className="ml-2 text-xs font-normal text-rose-600">stopped here</span>}
                         </p>
-                        {st.details.slice(-4).map((d, j) => (
+                        {st.details.filter((d) => !looksLikeCode(d)).slice(-4).map((d, j) => (
                           <motion.p key={j} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mt-1 truncate text-xs text-zinc-500" title={d}>
                             <Detail text={d} />
                           </motion.p>

@@ -24,6 +24,10 @@ describe('#54 proof of work', () => {
     });
     expect(hasProof(proofOf(['▸ #1 Picked up']))).toBe(false);
   });
+  it('never shows code as a search, and splits several queries', () => {
+    const p = proofOf(['▸ Searching the web: await tools.ToolSearch({query:"select:tools.WebSearch"}); const qs…', '▸ Searching the web: const qs=["a b","c d"]', '▸ Searching the web: tip pool disputes · tip pool audit']);
+    expect(p.searches).toEqual(['tip pool disputes', 'tip pool audit']);
+  });
   it('splits a link into a readable site and path', () => {
     expect(linkParts('https://www.reddit.com/r/x/comments/1/')).toEqual({ host: 'reddit.com', path: '/r/x/comments/1' });
   });

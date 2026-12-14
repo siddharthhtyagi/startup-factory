@@ -3,6 +3,8 @@
 export type Proof = { searches: string[]; sources: string[]; read: string[]; wrote: string[]; compare: string | null };
 
 const uniq = (xs: string[]) => [...new Set(xs.filter(Boolean))];
+/** older steps logged an agent's script instead of its query: never show code to the founder */
+export const looksLikeCode = (s: string) => /\b(await|const|let|function|return)\b|=>|tools\.|[{};]|select:/.test(s);
 
 export function proofOf(steps: string[], result = ''): Proof {
   const lines = steps.map((s) => s.replace(/^▸\s*/, '').trim());
@@ -10,7 +12,7 @@ export function proofOf(steps: string[], result = ''): Proof {
   const urls = (text: string) => text.match(/https?:\/\/[^\s"'<>)\]]+/g)?.map((u) => u.replace(/[.,;]+$/, '')) ?? [];
   const all = [...lines, result].flatMap(urls);
   return {
-    searches: uniq(after(/^Searching the web: (.+)$/)),
+    searches: uniq(after(/^Searching the web: (.+)$/).flatMap((q) => q.split(' · ')).map((q) => q.replace(/…$/, '').trim())).filter((q) => !looksLikeCode(q)),
     sources: uniq([...after(/^(?:Found|Reading): (https?:\/\/\S+)$/), ...urls(result)]).filter((u) => !u.includes('github.com/') || !u.includes('/compare/')),
     read: uniq(after(/^(?:Reading file|Searching code|Listing folder|Finding files): (.+)$/)),
     wrote: uniq(after(/^wrote (.+)$/)),
