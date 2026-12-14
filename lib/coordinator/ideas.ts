@@ -109,6 +109,34 @@ export function onProductScan(input: { ideaId: string; idea: string; questions: 
   return [...questions, plan];
 }
 
+/** #77 agents ask the founder directly; the answer becomes context for every later agent */
+export function onFounderQuestions(input: { ideaId: string; idea: string; agent: string; questions: string[]; revision: string }): CreateTask[] {
+  return input.questions
+    .map((q) => q.trim())
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((q, i) =>
+      task({
+        id: `ask:${input.ideaId}:${input.agent}:${i}`,
+        channel: 'decisions',
+        text: `${input.agent} asks you: ${q}${tail(input.ideaId, input.idea)}`,
+        labels: { capability: 'founder-question', step: 'ask' },
+        meta: meta('customer', 'CUSTOMER_RESEARCH', 'founder-question', input.revision, CUSTOMER),
+      }),
+    );
+}
+
+/** #77 one founder message in the build chat: the engineer owes a reply on that thread */
+export function onBuildMessage(input: { ideaId: string; idea: string; threadId: string; revision: string; n: number }): CreateTask {
+  return task({
+    id: `build-reply:${input.ideaId}:${input.n}`,
+    channel: 'product-development',
+    text: `Reply to the founder in the build chat${tail(input.ideaId, input.idea, `\nRE: ${input.threadId}`)}`,
+    labels: { capability: 'builder-reply', step: 'chat' },
+    meta: meta('product', 'FEATURE', 'builder-reply', input.revision, [getTarget().product_path]),
+  });
+}
+
 /** #76 every idea gets built: its own folder, so ideas never touch each other's code */
 export const buildPath = (ideaId: string) => `builds/${ideaId.replace(/[^\w.-]+/g, '-')}/`;
 

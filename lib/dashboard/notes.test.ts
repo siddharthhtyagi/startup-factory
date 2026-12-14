@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { questionLoops, boardView, cleanBody, doneByIdea, humanError, toNote, type BoardTask } from './notes';
+import { agents, questionLoops, visible, boardView, cleanBody, doneByIdea, humanError, toNote, type BoardTask } from './notes';
 
 const t = (p: Partial<BoardTask>): BoardTask => ({
   id: Math.random().toString(36), channel: 'customer-development', text: '', labels: {}, state: 'ready',
@@ -79,5 +79,24 @@ describe('questionLoops (#41)', () => {
   it('shows asked, answered and whether product resumed', () => {
     expect(questionLoops([q('completed'), q('ready'), plan('waiting' as BoardTask['state'])])).toEqual([{ planId: 'plan', asked: 2, answered: 1, resumed: 'waiting' }]);
     expect(questionLoops([q('completed'), q('completed'), plan('completed')])[0]).toMatchObject({ answered: 2, resumed: 'done' });
+  });
+});
+
+describe('visible', () => {
+  it('drops cancelled tasks and failures a later run of the same task fixed', () => {
+    const failed = t({ id: 'f', text: 'Verify I-1', labels: { capability: 'verification' }, channel: 'verification', state: 'failed', createdAt: '2026-12-13T22:00:00Z' });
+    const fixed = t({ id: 'ok', text: 'Verify I-1', labels: { capability: 'verification' }, channel: 'verification', state: 'completed', createdAt: '2026-12-13T22:05:00Z' });
+    const other = t({ id: 'still', text: 'Verify I-2', labels: { capability: 'verification' }, channel: 'verification', state: 'failed' });
+    const gone = t({ id: 'c', state: 'cancelled' });
+    expect(visible([failed, fixed, other, gone]).map((x) => x.id)).toEqual(['ok', 'still']);
+  });
+});
+
+describe('agents', () => {
+  it('lists every worker profile, the ones holding a claim first, with what they hold', () => {
+    const roster = agents([t({ id: 'a', text: 'Answer the question\nREF: x', state: 'claimed', claimedBy: 'researcher-2' }), t({ id: 'b', state: 'completed', claimedBy: null })]);
+    expect(roster[0]).toEqual({ name: 'researcher-2', team: 'customer', task: { id: 'a', title: 'Answer the question', ref: 'x' } });
+    expect(roster.filter((r) => r.task)).toHaveLength(1);
+    expect(roster.map((r) => r.name)).toContain('strategist-1');
   });
 });

@@ -20,7 +20,7 @@ if (process.argv[2] === '--worker-a') {
 }
 
 const b = sfBoard();
-const created = await b.as('researcher-1').tasks.create(CHANNEL, {
+const created = await b.as('orchestrator').tasks.create(CHANNEL, {
   id: `lease-demo:${Date.now()}`,
   text: `Lease recovery demo: a worker is killed mid-task and another one picks the task up.${ref ? `\n\nREF: ${ref}` : ''}`,
   labels: { capability: 'lease-demo', step: 'lease-demo' },

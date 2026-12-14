@@ -1,7 +1,10 @@
 'use client';
 
+import { parseStrategy } from '@/lib/dashboard/strategy-view';
+import { StrategyCard } from './strategy-card';
 import { AnimatePresence, motion } from 'motion/react';
-import { Check, X } from 'lucide-react';
+import { Check, ExternalLink, FileCode, GitCompare, Search, X } from 'lucide-react';
+import { hasProof, linkParts, looksLikeCode, proofOf, type Proof } from '@/lib/dashboard/proof';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import type { Note } from '@/lib/dashboard/notes';
@@ -25,6 +28,7 @@ export function NoteDrawer({ note, onClose }: { note: Note | null; onClose: () =
   const [loaded, setLoaded] = useState<{ id: string; steps: Step[] } | null>(null);
   const id = note?.id;
   const live = note?.column === 'doing';
+  const strategy = note ? parseStrategy(note.body) : null; // #42 strategist advice gets its own layout
 
   // poll while the agent is still working, so new steps appear as they happen
   useEffect(() => {
@@ -56,7 +60,7 @@ export function NoteDrawer({ note, onClose }: { note: Note | null; onClose: () =
   return (
     <AnimatePresence>
       {note && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center p-4 sm:p-8">
+        <div className="fixed inset-0 z-40 flex items-center justify-center p-2 sm:p-8">
           <motion.div className="absolute inset-0 bg-zinc-950/30 backdrop-blur-[3px]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} />
           {/* same layoutId as the note on the board, so the note itself zooms up to fill the screen */}
           <motion.article
@@ -76,9 +80,9 @@ export function NoteDrawer({ note, onClose }: { note: Note | null; onClose: () =
                 {TEAM[note.team].label}
                 {note.from && <> · from {TEAM[note.from].label}</>}
               </p>
-              <h2 className="mt-2 pr-8 font-[family-name:var(--font-hand)] text-4xl leading-tight">{note.title}</h2>
+              <h2 className="mt-2 pr-8 font-[family-name:var(--font-hand)] text-3xl leading-tight sm:text-4xl">{note.title}</h2>
               <p className="mt-3 text-sm opacity-80">
-                {STATE[note.state] ?? note.state}
+                {note.team === 'founder' && note.state === 'ready' ? 'Waiting for your decision' : (STATE[note.state] ?? note.state)}
                 {note.agent && (
                   <>
                     {' · '}
@@ -88,8 +92,11 @@ export function NoteDrawer({ note, onClose }: { note: Note | null; onClose: () =
               </p>
             </div>
 
-            <div className="mx-4 mb-4 space-y-6 rounded-[3px] bg-white/70 p-6 text-zinc-900">
+            <div className="mx-2 mb-2 min-w-0 space-y-6 rounded-[3px] bg-white/70 p-4 text-zinc-900 sm:mx-4 sm:mb-4 sm:p-6">
+              {strategy && <StrategyCard s={strategy} />}
               {note.column === 'you' && <FounderActions note={note} onDone={onClose} />}
+
+              <ProofOfWork p={proofOf(steps.map((x) => x.text), note.result ?? '')} />
 
               <section>
                 <div className="flex items-baseline justify-between">
@@ -120,9 +127,9 @@ export function NoteDrawer({ note, onClose }: { note: Note | null; onClose: () =
                           {st.status === 'current' && <span className="ml-2 text-xs font-normal text-sky-600">in progress</span>}
                           {st.status === 'failed' && <span className="ml-2 text-xs font-normal text-rose-600">stopped here</span>}
                         </p>
-                        {st.details.slice(-4).map((d, j) => (
+                        {st.details.filter((d) => !looksLikeCode(d)).slice(-4).map((d, j) => (
                           <motion.p key={j} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mt-1 truncate text-xs text-zinc-500" title={d}>
-                            {d}
+                            <Detail text={d} />
                           </motion.p>
                         ))}
                       </div>
@@ -145,10 +152,10 @@ export function NoteDrawer({ note, onClose }: { note: Note | null; onClose: () =
                 </section>
               ))}
 
-              <section>
+              {!strategy && <section>
                 <h3 className="text-xs font-semibold tracking-wider text-zinc-500 uppercase">The task</h3>
                 <p className="mt-2 text-sm leading-relaxed whitespace-pre-line text-zinc-600">{note.body}</p>
-              </section>
+              </section>}
             </div>
             </motion.div>
           </motion.article>
@@ -184,8 +191,11 @@ function FounderActions({ note, onDone }: { note: Note; onDone: () => void }) {
   const [error, setError] = useState<string | null>(null);
 
   const decision = note.team === 'founder';
+  const question = note.capability === 'founder-question';
   const options: { action: string; label: string; primary?: boolean; hint: string }[] =
-    note.state === 'failed'
+    question
+      ? [{ action: 'answer', label: 'Answer', primary: true, hint: 'Every agent working on this idea reads your answer.' }]
+      : note.state === 'failed'
       ? [{ action: 'retry', label: 'Retry', primary: true, hint: 'Puts it back in Up next. A free agent picks it up again.' }]
       : decision
         ? [
@@ -212,7 +222,9 @@ function FounderActions({ note, onDone }: { note: Note; onDone: () => void }) {
     <section className="rounded-lg border-2 border-dashed border-rose-300 bg-rose-50/70 p-4">
       <h3 className="text-xs font-semibold tracking-wider text-rose-800 uppercase">Your call</h3>
       <p className="mt-1 text-sm text-rose-900">
-        {note.state === 'failed'
+        {question
+          ? 'An agent wants to know this before it goes further. Your answer shapes everything the team does next.'
+          : note.state === 'failed'
           ? 'The agent stopped. Read why under Result, then retry.'
           : decision
             ? 'The agents need your decision before they continue.'
@@ -222,7 +234,7 @@ function FounderActions({ note, onDone }: { note: Note; onDone: () => void }) {
         value={text}
         onChange={(e) => setText(e.target.value)}
         rows={2}
-        placeholder={decision ? 'Optional: your reasoning, or which pivot you pick' : 'Tell the agent what to do differently, e.g. "focus on US college students" or "skip app store reviews"'}
+        placeholder={question ? 'Your answer' : decision ? 'Optional: your reasoning, or which pivot you pick' : 'Tell the agent what to do differently, e.g. "focus on US college students" or "skip app store reviews"'}
         className="mt-3 w-full resize-none rounded-md border border-rose-200 bg-white p-2 text-sm outline-none focus:border-rose-400"
       />
       <div className="mt-3 flex flex-wrap gap-2">
@@ -230,7 +242,7 @@ function FounderActions({ note, onDone }: { note: Note; onDone: () => void }) {
           <button
             key={o.action}
             onClick={() => act(o.action)}
-            disabled={!!busy}
+            disabled={!!busy || (question && !text.trim())}
             title={o.hint}
             className={cn('rounded-lg px-4 py-2 text-sm font-medium transition disabled:opacity-50', o.primary ? 'bg-zinc-900 text-white' : 'border border-zinc-300 bg-white text-zinc-800')}
           >
@@ -253,5 +265,85 @@ function Linked({ text }: { text: string }) {
     ) : (
       part
     ),
+  );
+}
+
+/** one progress detail; a url in it becomes a link to the page the agent opened */
+function Detail({ text }: { text: string }) {
+  const url = text.match(/https?:\/\/\S+/)?.[0];
+  if (!url) return <>{text}</>;
+  const { host, path } = linkParts(url);
+  return (
+    <>
+      {text.slice(0, text.indexOf(url))}
+      <a href={url} target="_blank" rel="noreferrer" className="text-sky-700 underline-offset-2 hover:underline">
+        {host}
+        <span className="text-zinc-400">{path}</span>
+      </a>
+    </>
+  );
+}
+
+// #54 what the agent actually did, so the founder can check it: searches, the sites it opened, code read and written
+function ProofOfWork({ p }: { p: Proof }) {
+  if (!hasProof(p)) return null;
+  return (
+    <section className="space-y-3">
+      <h3 className="text-xs font-semibold tracking-wider text-zinc-500 uppercase">Proof of work</h3>
+      {p.searches.length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          {p.searches.map((q) => (
+            <span key={q} className="inline-flex max-w-full items-center gap-1 truncate rounded-full bg-zinc-100 px-2.5 py-1 text-xs text-zinc-700" title={q}>
+              <Search className="size-3 shrink-0 opacity-60" />
+              {q}
+            </span>
+          ))}
+        </div>
+      )}
+      {p.sources.length > 0 && (
+        <div>
+          <p className="mb-1 text-xs text-zinc-500">{p.sources.length} {p.sources.length === 1 ? 'site' : 'sites'} it opened</p>
+          <ul className="max-h-48 space-y-1 overflow-y-auto">
+            {p.sources.map((u) => {
+              const { host, path } = linkParts(u);
+              return (
+                <li key={u}>
+                  <a href={u} target="_blank" rel="noreferrer" className="group flex min-w-0 items-center gap-2 rounded-md px-2 py-1 text-xs hover:bg-zinc-100" title={u}>
+                    <ExternalLink className="size-3 shrink-0 text-zinc-400 group-hover:text-sky-700" />
+                    <span className="shrink-0 font-medium text-zinc-800">{host}</span>
+                    <span className="truncate text-zinc-400">{path}</span>
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+      {(p.read.length > 0 || p.wrote.length > 0) && (
+        <div className="grid min-w-0 gap-3 sm:grid-cols-2">
+          {[['Code it read', p.read], ['Files it wrote', p.wrote]].map(([label, files]) =>
+            (files as string[]).length ? (
+              <div key={label as string} className="min-w-0">
+                <p className="mb-1 text-xs text-zinc-500">{label as string}</p>
+                <ul className="max-h-36 space-y-0.5 overflow-y-auto">
+                  {(files as string[]).map((f) => (
+                    <li key={f} className="flex min-w-0 items-center gap-1.5 font-mono text-[11px] text-zinc-700" title={f}>
+                      <FileCode className="size-3 shrink-0 text-zinc-400" />
+                      <span className="truncate">{f}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null,
+          )}
+        </div>
+      )}
+      {p.compare && (
+        <a href={p.compare} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-full bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-zinc-700">
+          <GitCompare className="size-3.5" />
+          See every line it changed on GitHub
+        </a>
+      )}
+    </section>
   );
 }

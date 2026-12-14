@@ -16,6 +16,8 @@ export const STAGES: Record<string, string[]> = {
   'product-critique': ['Picked up', 'Read the candidate diff', 'Check each acceptance criterion', 'Approve or send back'],
   verification: ['Picked up', 'Clone the candidate', 'Run the trusted tests', 'Report the result'],
   founder: ['Waiting for the founder', 'Decided'],
+  'founder-question': ['Waiting for your answer', 'Answered'],
+  'builder-reply': ['Picked up', 'Read everything the agents found', 'Read the code', 'Reply to the founder'],
 };
 
 export const stagesFor = (capability?: string) => STAGES[capability ?? ''] ?? ['Picked up', 'Working', 'Done'];
