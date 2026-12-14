@@ -13,7 +13,7 @@ export async function readBoard(): Promise<BoardTask[]> {
   const b = sfBoard();
   const pages = await Promise.all(
     CHANNELS.map((channel) =>
-      b.threads({ channel, limit: 50 }).catch((e: unknown) => {
+      b.threads({ channel, limit: 100 }).catch((e: unknown) => {
         throw new Error(`#${channel}: ${e instanceof Error ? e.message : String(e)}`);
       }),
     ),

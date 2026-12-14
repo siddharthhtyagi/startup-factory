@@ -6,6 +6,7 @@ import { ideaChatEnabled, passcodeRequired } from '@/lib/idea-gate';
 import { TaskBoard } from '@/components/board/task-board';
 import { BuildChat } from '@/components/board/build-chat';
 import { AutoRefresh } from '@/components/board/auto-refresh';
+import { BuildCard } from '@/components/board/build-card';
 import { FileText, Plus } from 'lucide-react';
 import { cookies } from 'next/headers';
 import { parseProjects, PROJECTS_COOKIE, type Project } from '@/lib/visitor';
@@ -141,6 +142,7 @@ async function Page({ searchParams }: { searchParams: Search }) {
           </Link>
         </div>
       )}
+      <BuildCard notes={view.notes} />
       {view.idea && <BuildChat ideaRef={ref} idea={view.idea} />}
       <EvidenceProvider evidence={evidence}>
         <TaskBoard view={view} />
