@@ -25,3 +25,10 @@ export function addProject(list: Project[], p: Project): Project[] {
 }
 
 export const newVisitorId = () => `v-${crypto.randomUUID()}`;
+
+/** cross-idea lists show only this browser's ideas, plus the demo run and any idea opened by url.
+ * a view filter, not access control: /?idea=<ref> still opens any idea. */
+export function onlyMine<T extends { ref: string }>(groups: T[], projects: Project[], also: (string | null | undefined)[] = []): T[] {
+  const keep = new Set([...projects.map((p) => p.ref), ...also.filter((r): r is string => !!r)]);
+  return groups.filter((g) => keep.has(g.ref));
+}

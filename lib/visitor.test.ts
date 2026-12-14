@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addProject, parseProjects } from './visitor';
+import { addProject, onlyMine, parseProjects } from './visitor';
 
 describe('visitor projects', () => {
   it('reads nothing from a missing or broken cookie', () => {
@@ -21,5 +21,13 @@ describe('visitor projects', () => {
     const list = addProject([], { ref: 'a', title: 'x'.repeat(200), at: '1' });
     expect(list[0].title.length).toBeLessThanOrEqual(90);
     expect(parseProjects(JSON.stringify(list))).toEqual(list);
+  });
+
+  it('lists only ideas this browser pitched, plus the demo and the open idea', () => {
+    const groups = ['mine', 'theirs', 'demo', 'shared'].map((ref) => ({ ref }));
+    const projects = [{ ref: 'mine', title: 't', at: '1' }];
+    expect(onlyMine(groups, [], [])).toEqual([]);
+    expect(onlyMine(groups, projects).map((g) => g.ref)).toEqual(['mine']);
+    expect(onlyMine(groups, projects, ['demo', undefined, 'shared']).map((g) => g.ref)).toEqual(['mine', 'demo', 'shared']);
   });
 });

@@ -1,3 +1,4 @@
+import { cookies } from 'next/headers';
 import Link from 'next/link';
 import { Suspense } from 'react';
 import { connection } from 'next/server';
@@ -6,6 +7,7 @@ import { readBoard } from '@/lib/dashboard/board-read';
 import { doneByIdea } from '@/lib/dashboard/notes';
 import { IdeaLink } from '@/components/dashboard/idea-nav';
 import { BackLink } from './back-link';
+import { onlyMine, parseProjects, PROJECTS_COOKIE } from '@/lib/visitor';
 
 type Search = Promise<{ idea?: string }>;
 
@@ -27,7 +29,7 @@ export default function DonePage({ searchParams }: { searchParams: Search }) {
           </Suspense>
         </nav>
         <h1 className="mt-8 text-3xl font-semibold tracking-tight text-zinc-900">Tasks done</h1>
-        <p className="mt-1 text-zinc-600">Everything the agents finished, by idea. Click a note to see each step and the result.</p>
+        <p className="mt-1 text-zinc-600">Everything the agents finished on the ideas you pitched from this browser. Click a note to see each step and the result.</p>
         <Suspense fallback={<p className="mt-10 text-sm text-zinc-500">Reading the Board…</p>}>
           <Done searchParams={searchParams} />
         </Suspense>
@@ -48,9 +50,30 @@ async function Done({ searchParams }: { searchParams: Search }) {
     error = e instanceof Error ? e.message : String(e);
   }
   if (error) return <p className="mt-8 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">Could not read the Board: {error}</p>;
-  if (!groups.length) return <p className="mt-10 text-zinc-500">Nothing finished yet.</p>;
+  // each browser lists only its own ideas (cookie), the demo run and an idea opened by url.
+  // a view filter, not access control: /?idea=<ref> still opens any idea.
+  const projects = parseProjects((await cookies()).get(PROJECTS_COOKIE)?.value);
+  const demoRef = process.env.SF_DEMO_REF?.trim();
+  groups = onlyMine(groups, projects, [open, demoRef]);
+  const none = !groups.some((g) => g.ref !== demoRef);
   return (
     <div className="mt-10 space-y-14">
+      {none && (
+        <p className="rounded-xl border border-black/5 bg-white/80 p-5 text-zinc-700">
+          Nothing finished on your ideas yet.{' '}
+          <Link href="/" className="font-medium text-zinc-900 underline underline-offset-2">
+            Validate an idea
+          </Link>
+          {demoRef && (
+            <>
+              {' '}or{' '}
+              <Link href={`/?idea=${encodeURIComponent(demoRef)}`} className="font-medium text-zinc-900 underline underline-offset-2">
+                see a completed run →
+              </Link>
+            </>
+          )}
+        </p>
+      )}
       {groups.map((g) => (
         <section key={g.ref}>
           <div className="flex flex-wrap items-baseline justify-between gap-3 border-b border-black/10 pb-3">
